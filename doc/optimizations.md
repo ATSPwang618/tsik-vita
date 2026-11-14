@@ -2,17 +2,21 @@
 
 [文档导航](README.md) · [性能预算](performance.md) · [Shader 细节](shaders.md) · [验证范围](validation.md)
 
-截至 2026-11-06，以当前源码、离线 shader 收据与稳定素材验证为依据。优化不只指提高帧率，也包括减少峰值内存、读盘、重复解码、等待、写卡与资源失败。下列“已实现”不等于已在所有实机场景测得收益。
+截至 2026-11-14，以当前源码、离线 shader 收据与稳定素材验证为依据。优化不只指提高帧率，也包括减少峰值内存、读盘、重复解码、等待、写卡与资源失败。下列“已实现”不等于已在所有实机场景测得收益。
+
+新增[固定显存的原图重建](same-size-image-quality.md)：22,510 张剧情/CG图直接从 Switch 原图缩到当前尺寸，离线选择误差不升的 DXT 块，保持格式、GPU载荷和alpha。374张候选因低色数/灰度保护回退。没有新增实时滤镜、pass或纹理尺寸；这是画质改善，不计作已测得的FPS收益。
+
+后续[显示层提升](display-tier-quality.md)在同一DXT存储范围内提高有效分辨率，普通原生显示选高层，CPU调色/raw/语言切片保留原字节低层。两层增加归档及编码来源缓存占用，不增加单张GPU载荷或缓存上限；这也不是FPS优化或已获实机验证的零成本提高清晰度。
 
 ## 默认策略与来源
 
-- 没有 `optimization-profile.txt` 时，[Vita 入口](../knife/knife/src/vita_entry.rs)自动选择 `IMPLEMENTED`。普通玩家无需创建 TXT 文件，离线 shader 与新增专用变体默认生效。
-- [开关注册表](../knife/knife-perf/src/optimizations.rs)有 **29 项**。开关只是路径许可，驱动准入、输入状态和显存预算仍决定实际使用。
+- 没有 `optimization-profile.txt` 时，[Vita 入口](../knife/knife/src/vita_entry.rs)自动选择 `hardware-test`（41/44 项开启）。普通玩家无需创建 TXT 文件，离线 shader 与新增专用变体默认生效。
+- [开关注册表](../knife/knife-perf/src/optimizations.rs)有 **44 项**。开关只是路径许可，驱动准入、输入状态和显存预算仍决定实际使用。
 - 月姬 `tsukihime` feature 启用 `vita-stable`：静态前缀与目标轮换预算为 **0**。它们仍在共享代码和开关表中，但本月姬配置不分配对应可选目标，不能列为已启用的额外缓存。
 - `archive-glow-bounds` 属于魔夜书库界面，保留共享实现，不把它当作月姬页面优化。
-- 性能迁移来源固定为魔夜 `perf/render` 的 `46fc68859918c5107eeee534c8c00a05654301be`；UI 轴限制修复另参考固定提交 `86c1fd8`。不声称已包含未来提交或所有魔夜专用功能。
+- 审计魔夜 `perf/render` 至 `af364d5`；从原基线 `46fc688` 迁入 r14 `8de472b` 的公共优化，并适配最新内存准入修复。来源与排除项见[迁移记录](mofa-sync-20261113.md)。
 
-## 全部 29 项开关
+## 全部 44 项开关
 
 ### 资源读取与图片准备（10 项）
 
@@ -46,7 +50,7 @@
 | `direct-stage` | 满足条件时直接复用 / 使用舞台结果，减少额外合成 | 不能跳过所需后处理或改变目标内容 |
 | `group-batch` | 复用 / 合批符合条件的保留分组输出，减少舞台 pass | 本稳定配置最多 2 项 / 4 MiB，超过预算回退 |
 | `plain-forcealpha` | 为无额外效果的 force-alpha 绘制选择已有专用路径 | 输入、软裁剪与混合条件须满足原生契约 |
-| `blend-chain` | 16 种两层混合组合使用专用程序，减少中间处理 | 操作为 2 / 11 / 13 / 19；逐层 UV、顺序和量化保持，不满足则回退 |
+| `blend-chain` | 17 种两层混合组合使用专用程序，减少中间处理 | 操作为 2 / 11 / 13 / 19 的 16 种组合，另有有序 7/7；逐层 UV、顺序和量化保持，不满足则回退 |
 
 主要源码：[Vita renderer](../knife/knife-render/src/vita.rs)、[GXM 后端](../knife/vita/gxm_backend.c)、[GPU 生命周期](../knife/vita/gpu_lifetime.inc)、[特效后端](../knife/vita/effects_backend.inc)、[混合链](../knife/knife-render/src/vita_blend_chain.rs)。
 
@@ -64,11 +68,35 @@
 
 主要源码：[producer reuse](../knife/knife/src/game/producer_reuse.rs)、[异步整组发布](../knife/knife/src/game/rebake_cohort.rs)、[UI pass cache](../knife/knife/src/game/ui_pass_cache.rs)、[stage prefix](../knife/knife/src/game/stage_prefix.rs)、[离线 shader](../knife/vita/offline_shaders.c)。
 
+## 本轮新增的 15 项开关
+
+开关总数 44；以下与上面原 29 项共同构成当前注册表。默认 `hardware-test` 开 41 项，以下标“关闭”的三项仅供开发实验。
+
+| 开关 | 默认 | 路径与约束 |
+| --- | --- | --- |
+| `ps-op7` | 开 | 原生目标颜色读取 OP7；不满足透明度/混合契约回退 |
+| `sparse-coverage` | 关 | 稀疏覆盖实验，未纳入当前默认 |
+| `ps-plain-material` | 开 | 普通材质 OP1/6/13，避免完整动态材质分支 |
+| `group-bounds` | 开 | 保守分组覆盖边界及末次合成裁剪；状态不确定则完整区域 |
+| `half-color` | 开 | 特定颜色输出 half 候选；不改所有计算精度，仍需 GPU 像素验收 |
+| `tiled-targets` | 开 | RGBA8 tiled 目标，实际读写模式探测不支持则回退 |
+| `blur-weights` | 开 | 33 个 FP32 权重上传复用，不删除采样 tap |
+| `rt-scenes-2` | 开 | 目标场景容量 2，创建失败回退 1 |
+| `rt-scenes-4` | 关 | 容量 4 实验，不默认增加资源需求 |
+| `ps-full-material` | 关 | 早期完整材质候选，现由全操作路径覆盖主要用途 |
+| `ps-all-operations` | 开 | 24 种完整源材质 PsOp 专用路径 |
+| `ps-plain-op7` | 开 | 简单材质 OP7 专用路径 |
+| `ps-chain-op7` | 开 | 有序 7/7 双层链，保留中间量化语义 |
+| `ps-material-variants` | 开 | 普通材质组合变体，逐绘制检查状态 |
+| `ps-group-material` | 开 | 分组材质 OP6/8/14 专用路径 |
+
+新增无独立开关的机制：UI raw KATL 直接成员读取、BGM 约 1 秒缓冲、分类资源失败及有界重试、字体/缩略图 owner 安全回收、最近可保存剧情点恢复自动档。月姬恢复时同时更新 CONTINUE 系统位置；失败写入回滚记录和系统区。
+
 ## 不依赖单独开关的专项优化
 
 | 项目 | 当前做法 | 证据与限制 |
 | --- | --- | --- |
-| 全部特效离线化 | 109 个 GXP 内嵌，包括基础绘制、全部引擎特效入口、16 个混合组合和 63 个专用变体 | [清单](evidence/offline-shaders.json)；不需运行时编译器和磁盘 shader cache，驱动注册 / patch 仍在设备执行 |
+| 全部特效离线化 | 166 个 GXP 内嵌，包括基础绘制、全部引擎特效入口、17 个混合组合和 63 个月姬专用变体 | [清单](evidence/offline-shaders.json)；不需运行时编译器和磁盘 shader cache，驱动注册 / patch 仍在设备执行 |
 | 稳定素材预处理 | 23,177 条扫描、15,901 条按比例缩小；选中语言后 RGBA 行距 ≤512 KiB、单轴 ≤960、压缩载荷 ≤512 KiB | [预处理](evidence/stability-preprocessing.json)；有损重采样 / DXT 重编码，UI / 字体 / 分页缩略图除外 |
 | 精确 P8 / RGB24 | 完整 RGBA ≤256 色且能省物理页时使用 P8；不透明多色使用 RGB24，否则 RGBA8 | 含半透明与透明像素 RGB；不减色，不额外建整图中间副本；原生压缩 GXT 不反向扩大为 P8 |
 | 真实显存预留 | 准入取得实际存储，上传接管同一份预留；压力时有界 LRU 淘汰 | 区分预算 / 物理页不足与描述符 / 映射错误，后者不得无限重试；帧引用始终 pin |
@@ -100,4 +128,4 @@
 
 稳定素材相对上一高清包减少约 **1.75 GiB** 数据；这是离线包大小变化，不是同等数值的显存释放。普通 960×540 图的 RGBA 新页从 2 MiB 降为 512 KiB，已知失败立绘从 4 MiB 降为 512 KiB；多 owner、UI、目标与驱动仍共同决定峰值。
 
-shader 静态主指令流缩短可查[指令表](shaders.md)，不能直接换算 FPS。宿主有界测试、编译产物身份和 SDK doubles 的作用范围见[验证记录](validation.md)。稳定配置全套仍有 5 项测试依赖旧缓存预算；当前没有本版完整实机 GPU 时间、像素一致性或全路线稳定性结论。
+shader 静态主指令流缩短可查[shader 清单与说明](shaders.md)，不能直接换算 FPS。宿主有界测试、编译产物身份和 SDK doubles 的作用范围见[验证记录](validation.md)。稳定配置全部 465 项 Rust 测试通过，原 5 项测试已按真实预算验证零分配或回退，未扩大缓存来迎合测试。当前没有本版完整实机 GPU 时间、像素一致性或全路线稳定性结论。

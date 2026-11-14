@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "inputs": {
-    "knife/vita/shaders/effects.cg": "a67370f222f6c21657c14dd917cf4a42ab6af9544e4063ffe8fb7d62f7ed966d",
-    "tools/compile-vita-offline-shaders.py": "f9402a53225caff1aeff00a26eb01f4c6cf8fbb440cdc9342573d8b983e89f5d",
+    "knife/vita/shaders/effects.cg": "df7062b1d0373db1ebb00b7c0c910f31c9351ebab9a8f20d9ff2b09f8b9e1bfb",
+    "tools/compile-vita-offline-shaders.py": "7ba4eebe788b5f3bd875458c6ed674deb6f2b8c447b38d95c05476f251f83ba5",
     "knife/knife-render/src/shader.wgsl": "56d2d1048a80d0762714f52b629b6f55eb6479b355a54439ffd0c6d56853836f",
     "knife/vita/shaders/quad_v.cg": "5e1ef53d8a5270ed69599c3587d8b58ece8ee0f6fd4df306d8b574ef52b0c3c7",
     "knife/vita/shaders/quad_f.cg": "fdb7711305a759d179e9ca1ca7a67b77180dcb0f6c609ba4eeb0dbaf524f92b5"
@@ -119,25 +119,23 @@
       "defines": []
     },
     {
-      "name": "fs_ps_fetch",
+      "name": "optional_17",
       "entry": "fs_ps_fetch",
       "shader": 17,
       "defines": [
-        "KNIFE_RUNTIME_NATIVE_FETCH=1",
-        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+        "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ]
     },
     {
-      "name": "fs_ps19_fetch",
+      "name": "optional_18",
       "entry": "fs_ps19_fetch",
       "shader": 18,
       "defines": [
-        "KNIFE_RUNTIME_NATIVE_FETCH=1",
-        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+        "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ]
     },
     {
-      "name": "fs_ps19_group_fetch",
+      "name": "optional_19",
       "entry": "fs_ps19_group_fetch",
       "shader": 19,
       "defines": [
@@ -146,7 +144,7 @@
       ]
     },
     {
-      "name": "fs_ps11_fetch",
+      "name": "optional_20",
       "entry": "fs_ps11_fetch",
       "shader": 20,
       "defines": [
@@ -155,7 +153,7 @@
       ]
     },
     {
-      "name": "fs_ps13_fetch",
+      "name": "optional_21",
       "entry": "fs_ps13_fetch",
       "shader": 21,
       "defines": [
@@ -164,13 +162,13 @@
       ]
     },
     {
-      "name": "fs_sprite_plain",
+      "name": "optional_22",
       "entry": "fs_sprite_plain",
       "shader": 22,
       "defines": []
     },
     {
-      "name": "fs_ps19_plain_fetch",
+      "name": "optional_23",
       "entry": "fs_ps19_plain_fetch",
       "shader": 23,
       "defines": [
@@ -179,7 +177,7 @@
       ]
     },
     {
-      "name": "fs_ps2_fetch",
+      "name": "optional_25",
       "entry": "fs_ps2_fetch",
       "shader": 25,
       "defines": [
@@ -188,19 +186,46 @@
       ]
     },
     {
-      "name": "fs_forcealpha_plain",
+      "name": "optional_26",
       "entry": "fs_forcealpha_plain",
       "shader": 26,
       "defines": []
     },
     {
-      "name": "fs_rim_text_batched",
+      "name": "optional_28",
       "entry": "fs_rim_text_batched",
       "shader": 28,
       "defines": []
     },
     {
-      "name": "chain_2_2",
+      "name": "optional_29",
+      "entry": "fs_ps7_fetch",
+      "shader": 29,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ]
+    },
+    {
+      "name": "optional_30",
+      "entry": "fs_ps1_plain_fetch",
+      "shader": 30,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ]
+    },
+    {
+      "name": "optional_31",
+      "entry": "fs_ps6_plain_fetch",
+      "shader": 31,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ]
+    },
+    {
+      "name": "optional_32",
       "entry": "fs_ps_chain2_fetch",
       "shader": 32,
       "defines": [
@@ -211,7 +236,7 @@
       ]
     },
     {
-      "name": "chain_2_11",
+      "name": "optional_33",
       "entry": "fs_ps_chain2_fetch",
       "shader": 33,
       "defines": [
@@ -222,7 +247,7 @@
       ]
     },
     {
-      "name": "chain_2_13",
+      "name": "optional_34",
       "entry": "fs_ps_chain2_fetch",
       "shader": 34,
       "defines": [
@@ -233,7 +258,7 @@
       ]
     },
     {
-      "name": "chain_2_19",
+      "name": "optional_35",
       "entry": "fs_ps_chain2_fetch",
       "shader": 35,
       "defines": [
@@ -244,7 +269,7 @@
       ]
     },
     {
-      "name": "chain_11_2",
+      "name": "optional_36",
       "entry": "fs_ps_chain2_fetch",
       "shader": 36,
       "defines": [
@@ -255,7 +280,7 @@
       ]
     },
     {
-      "name": "chain_11_11",
+      "name": "optional_37",
       "entry": "fs_ps_chain2_fetch",
       "shader": 37,
       "defines": [
@@ -266,7 +291,7 @@
       ]
     },
     {
-      "name": "chain_11_13",
+      "name": "optional_38",
       "entry": "fs_ps_chain2_fetch",
       "shader": 38,
       "defines": [
@@ -277,7 +302,7 @@
       ]
     },
     {
-      "name": "chain_11_19",
+      "name": "optional_39",
       "entry": "fs_ps_chain2_fetch",
       "shader": 39,
       "defines": [
@@ -288,7 +313,7 @@
       ]
     },
     {
-      "name": "chain_13_2",
+      "name": "optional_40",
       "entry": "fs_ps_chain2_fetch",
       "shader": 40,
       "defines": [
@@ -299,7 +324,7 @@
       ]
     },
     {
-      "name": "chain_13_11",
+      "name": "optional_41",
       "entry": "fs_ps_chain2_fetch",
       "shader": 41,
       "defines": [
@@ -310,7 +335,7 @@
       ]
     },
     {
-      "name": "chain_13_13",
+      "name": "optional_42",
       "entry": "fs_ps_chain2_fetch",
       "shader": 42,
       "defines": [
@@ -321,7 +346,7 @@
       ]
     },
     {
-      "name": "chain_13_19",
+      "name": "optional_43",
       "entry": "fs_ps_chain2_fetch",
       "shader": 43,
       "defines": [
@@ -332,7 +357,7 @@
       ]
     },
     {
-      "name": "chain_19_2",
+      "name": "optional_44",
       "entry": "fs_ps_chain2_fetch",
       "shader": 44,
       "defines": [
@@ -343,7 +368,7 @@
       ]
     },
     {
-      "name": "chain_19_11",
+      "name": "optional_45",
       "entry": "fs_ps_chain2_fetch",
       "shader": 45,
       "defines": [
@@ -354,7 +379,7 @@
       ]
     },
     {
-      "name": "chain_19_13",
+      "name": "optional_46",
       "entry": "fs_ps_chain2_fetch",
       "shader": 46,
       "defines": [
@@ -365,7 +390,7 @@
       ]
     },
     {
-      "name": "chain_19_19",
+      "name": "optional_47",
       "entry": "fs_ps_chain2_fetch",
       "shader": 47,
       "defines": [
@@ -376,9 +401,550 @@
       ]
     },
     {
+      "name": "optional_48",
+      "entry": "fs_ps7_plain_fetch",
+      "shader": 48,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ]
+    },
+    {
+      "name": "optional_49",
+      "entry": "fs_ps1_plain_half_fetch",
+      "shader": 49,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_50",
+      "entry": "fs_ps6_plain_half_fetch",
+      "shader": 50,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_51",
+      "entry": "fs_ps7_plain_half_fetch",
+      "shader": 51,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_52",
+      "entry": "fs_ps13_plain_half_fetch",
+      "shader": 52,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_53",
+      "entry": "fs_blur_weights",
+      "shader": 53,
+      "defines": [
+        "KNIFE_RUNTIME_BLUR_WEIGHTS=1"
+      ]
+    },
+    {
+      "name": "optional_54",
+      "entry": "fs_ps1_full_fetch",
+      "shader": 54,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ]
+    },
+    {
+      "name": "optional_55",
+      "entry": "fs_ps6_full_fetch",
+      "shader": 55,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ]
+    },
+    {
+      "name": "optional_56",
+      "entry": "fs_ps13_full_fetch",
+      "shader": 56,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ]
+    },
+    {
+      "name": "optional_57",
+      "entry": "fs_ps_chain2_fetch",
+      "shader": 57,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_CHAIN_OP_A=7",
+        "KNIFE_CHAIN_OP_B=7"
+      ]
+    },
+    {
+      "name": "optional_64",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 64,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=1"
+      ]
+    },
+    {
+      "name": "optional_65",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 65,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=2"
+      ]
+    },
+    {
+      "name": "optional_66",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 66,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=3"
+      ]
+    },
+    {
+      "name": "optional_67",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 67,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=4"
+      ]
+    },
+    {
+      "name": "optional_68",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 68,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=5"
+      ]
+    },
+    {
+      "name": "optional_69",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 69,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=6"
+      ]
+    },
+    {
+      "name": "optional_70",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 70,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=7"
+      ]
+    },
+    {
+      "name": "optional_71",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 71,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=8"
+      ]
+    },
+    {
+      "name": "optional_72",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 72,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=9"
+      ]
+    },
+    {
+      "name": "optional_73",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 73,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=10"
+      ]
+    },
+    {
+      "name": "optional_74",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 74,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=11"
+      ]
+    },
+    {
+      "name": "optional_75",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 75,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=12"
+      ]
+    },
+    {
+      "name": "optional_76",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 76,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=13"
+      ]
+    },
+    {
+      "name": "optional_77",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 77,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=14"
+      ]
+    },
+    {
+      "name": "optional_78",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 78,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=15"
+      ]
+    },
+    {
+      "name": "optional_79",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 79,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=16"
+      ]
+    },
+    {
+      "name": "optional_80",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 80,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=17"
+      ]
+    },
+    {
+      "name": "optional_81",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 81,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=18"
+      ]
+    },
+    {
+      "name": "optional_82",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 82,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=19"
+      ]
+    },
+    {
+      "name": "optional_83",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 83,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=20"
+      ]
+    },
+    {
+      "name": "optional_84",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 84,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=21"
+      ]
+    },
+    {
+      "name": "optional_85",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 85,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=22"
+      ]
+    },
+    {
+      "name": "optional_86",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 86,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=23"
+      ]
+    },
+    {
+      "name": "optional_87",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 87,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=24"
+      ]
+    },
+    {
+      "name": "optional_88",
+      "entry": "fs_material_88",
+      "shader": 88,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=88",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_89",
+      "entry": "fs_material_89",
+      "shader": 89,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=89",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_90",
+      "entry": "fs_material_90",
+      "shader": 90,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=90",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_91",
+      "entry": "fs_material_91",
+      "shader": 91,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=91",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_92",
+      "entry": "fs_material_92",
+      "shader": 92,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=92"
+      ]
+    },
+    {
+      "name": "optional_93",
+      "entry": "fs_material_93",
+      "shader": 93,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=93"
+      ]
+    },
+    {
+      "name": "optional_94",
+      "entry": "fs_material_94",
+      "shader": 94,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=94",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_95",
+      "entry": "fs_material_95",
+      "shader": 95,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=95",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ]
+    },
+    {
+      "name": "optional_96",
+      "entry": "fs_material_96",
+      "shader": 96,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=96"
+      ]
+    },
+    {
+      "name": "optional_97",
+      "entry": "fs_material_97",
+      "shader": 97,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=97"
+      ]
+    },
+    {
+      "name": "optional_98",
+      "entry": "fs_material_98",
+      "shader": 98,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=98"
+      ]
+    },
+    {
+      "name": "optional_99",
+      "entry": "fs_material_99",
+      "shader": 99,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=99"
+      ]
+    },
+    {
+      "name": "optional_100",
+      "entry": "fs_material_100",
+      "shader": 100,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=100"
+      ]
+    },
+    {
+      "name": "optional_101",
+      "entry": "fs_material_101",
+      "shader": 101,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=101"
+      ]
+    },
+    {
+      "name": "optional_102",
+      "entry": "fs_material_102",
+      "shader": 102,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=102"
+      ]
+    },
+    {
+      "name": "optional_103",
+      "entry": "fs_material_103",
+      "shader": 103,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=103"
+      ]
+    },
+    {
+      "name": "optional_104",
+      "entry": "fs_material_104",
+      "shader": 104,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=104"
+      ]
+    },
+    {
+      "name": "optional_105",
+      "entry": "fs_material_105",
+      "shader": 105,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=105"
+      ]
+    },
+    {
+      "name": "optional_106",
+      "entry": "fs_material_106",
+      "shader": 106,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=106"
+      ]
+    },
+    {
+      "name": "optional_107",
+      "entry": "fs_material_107",
+      "shader": 107,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=107"
+      ]
+    },
+    {
       "name": "plain_sprite",
       "entry": "fs_sprite",
-      "shader": 48,
+      "shader": 128,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
@@ -387,7 +953,7 @@
     {
       "name": "plain_noalpha",
       "entry": "fs_noalpha",
-      "shader": 49,
+      "shader": 129,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
@@ -396,7 +962,7 @@
     {
       "name": "plain_forcealpha",
       "entry": "fs_forcealpha",
-      "shader": 50,
+      "shader": 130,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
@@ -405,7 +971,7 @@
     {
       "name": "plain_fill",
       "entry": "fs_fill",
-      "shader": 51,
+      "shader": 131,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
@@ -414,7 +980,7 @@
     {
       "name": "plain_mono",
       "entry": "fs_mono",
-      "shader": 52,
+      "shader": 132,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
@@ -423,7 +989,7 @@
     {
       "name": "plain_nega",
       "entry": "fs_nega",
-      "shader": 53,
+      "shader": 133,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
@@ -432,7 +998,7 @@
     {
       "name": "plain_rule",
       "entry": "fs_rule",
-      "shader": 54,
+      "shader": 134,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
@@ -441,7 +1007,7 @@
     {
       "name": "plain_sprite_mask",
       "entry": "fs_sprite_mask",
-      "shader": 55,
+      "shader": 135,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
@@ -450,7 +1016,7 @@
     {
       "name": "text_0",
       "entry": "fs_text",
-      "shader": 56,
+      "shader": 136,
       "defines": [
         "KNIFE_TEXT_FILTER=0",
         "KNIFE_TEXT_BORDER=0"
@@ -460,7 +1026,7 @@
     {
       "name": "text_1",
       "entry": "fs_text",
-      "shader": 57,
+      "shader": 137,
       "defines": [
         "KNIFE_TEXT_FILTER=0",
         "KNIFE_TEXT_BORDER=1"
@@ -470,7 +1036,7 @@
     {
       "name": "text_2",
       "entry": "fs_text",
-      "shader": 58,
+      "shader": 138,
       "defines": [
         "KNIFE_TEXT_FILTER=1",
         "KNIFE_TEXT_BORDER=0"
@@ -480,7 +1046,7 @@
     {
       "name": "text_3",
       "entry": "fs_text",
-      "shader": 59,
+      "shader": 139,
       "defines": [
         "KNIFE_TEXT_FILTER=1",
         "KNIFE_TEXT_BORDER=1"
@@ -490,7 +1056,7 @@
     {
       "name": "blur_0",
       "entry": "fs_blur",
-      "shader": 60,
+      "shader": 140,
       "defines": [
         "KNIFE_BLUR_MODE=0"
       ],
@@ -499,7 +1065,7 @@
     {
       "name": "blur_1",
       "entry": "fs_blur",
-      "shader": 61,
+      "shader": 141,
       "defines": [
         "KNIFE_BLUR_MODE=1"
       ],
@@ -508,7 +1074,7 @@
     {
       "name": "blur_2",
       "entry": "fs_blur",
-      "shader": 62,
+      "shader": 142,
       "defines": [
         "KNIFE_BLUR_MODE=2"
       ],
@@ -517,7 +1083,7 @@
     {
       "name": "ps_1",
       "entry": "fs_ps",
-      "shader": 64,
+      "shader": 144,
       "defines": [
         "KNIFE_PS_OP=1"
       ],
@@ -526,7 +1092,7 @@
     {
       "name": "fetch_1",
       "entry": "fs_ps_fetch",
-      "shader": 88,
+      "shader": 168,
       "defines": [
         "KNIFE_PS_OP=1",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -536,7 +1102,7 @@
     {
       "name": "ps_2",
       "entry": "fs_ps",
-      "shader": 65,
+      "shader": 145,
       "defines": [
         "KNIFE_PS_OP=2"
       ],
@@ -545,7 +1111,7 @@
     {
       "name": "fetch_2",
       "entry": "fs_ps_fetch",
-      "shader": 89,
+      "shader": 169,
       "defines": [
         "KNIFE_PS_OP=2",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -555,7 +1121,7 @@
     {
       "name": "ps_3",
       "entry": "fs_ps",
-      "shader": 66,
+      "shader": 146,
       "defines": [
         "KNIFE_PS_OP=3"
       ],
@@ -564,7 +1130,7 @@
     {
       "name": "fetch_3",
       "entry": "fs_ps_fetch",
-      "shader": 90,
+      "shader": 170,
       "defines": [
         "KNIFE_PS_OP=3",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -574,7 +1140,7 @@
     {
       "name": "ps_4",
       "entry": "fs_ps",
-      "shader": 67,
+      "shader": 147,
       "defines": [
         "KNIFE_PS_OP=4"
       ],
@@ -583,7 +1149,7 @@
     {
       "name": "fetch_4",
       "entry": "fs_ps_fetch",
-      "shader": 91,
+      "shader": 171,
       "defines": [
         "KNIFE_PS_OP=4",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -593,7 +1159,7 @@
     {
       "name": "ps_5",
       "entry": "fs_ps",
-      "shader": 68,
+      "shader": 148,
       "defines": [
         "KNIFE_PS_OP=5"
       ],
@@ -602,7 +1168,7 @@
     {
       "name": "fetch_5",
       "entry": "fs_ps_fetch",
-      "shader": 92,
+      "shader": 172,
       "defines": [
         "KNIFE_PS_OP=5",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -612,7 +1178,7 @@
     {
       "name": "ps_6",
       "entry": "fs_ps",
-      "shader": 69,
+      "shader": 149,
       "defines": [
         "KNIFE_PS_OP=6"
       ],
@@ -621,7 +1187,7 @@
     {
       "name": "fetch_6",
       "entry": "fs_ps_fetch",
-      "shader": 93,
+      "shader": 173,
       "defines": [
         "KNIFE_PS_OP=6",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -631,7 +1197,7 @@
     {
       "name": "ps_7",
       "entry": "fs_ps",
-      "shader": 70,
+      "shader": 150,
       "defines": [
         "KNIFE_PS_OP=7"
       ],
@@ -640,7 +1206,7 @@
     {
       "name": "fetch_7",
       "entry": "fs_ps_fetch",
-      "shader": 94,
+      "shader": 174,
       "defines": [
         "KNIFE_PS_OP=7",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -650,7 +1216,7 @@
     {
       "name": "ps_8",
       "entry": "fs_ps",
-      "shader": 71,
+      "shader": 151,
       "defines": [
         "KNIFE_PS_OP=8"
       ],
@@ -659,7 +1225,7 @@
     {
       "name": "fetch_8",
       "entry": "fs_ps_fetch",
-      "shader": 95,
+      "shader": 175,
       "defines": [
         "KNIFE_PS_OP=8",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -669,7 +1235,7 @@
     {
       "name": "ps_9",
       "entry": "fs_ps",
-      "shader": 72,
+      "shader": 152,
       "defines": [
         "KNIFE_PS_OP=9"
       ],
@@ -678,7 +1244,7 @@
     {
       "name": "fetch_9",
       "entry": "fs_ps_fetch",
-      "shader": 96,
+      "shader": 176,
       "defines": [
         "KNIFE_PS_OP=9",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -688,7 +1254,7 @@
     {
       "name": "ps_10",
       "entry": "fs_ps",
-      "shader": 73,
+      "shader": 153,
       "defines": [
         "KNIFE_PS_OP=10"
       ],
@@ -697,7 +1263,7 @@
     {
       "name": "fetch_10",
       "entry": "fs_ps_fetch",
-      "shader": 97,
+      "shader": 177,
       "defines": [
         "KNIFE_PS_OP=10",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -707,7 +1273,7 @@
     {
       "name": "ps_11",
       "entry": "fs_ps",
-      "shader": 74,
+      "shader": 154,
       "defines": [
         "KNIFE_PS_OP=11"
       ],
@@ -716,7 +1282,7 @@
     {
       "name": "fetch_11",
       "entry": "fs_ps_fetch",
-      "shader": 98,
+      "shader": 178,
       "defines": [
         "KNIFE_PS_OP=11",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -726,7 +1292,7 @@
     {
       "name": "ps_12",
       "entry": "fs_ps",
-      "shader": 75,
+      "shader": 155,
       "defines": [
         "KNIFE_PS_OP=12"
       ],
@@ -735,7 +1301,7 @@
     {
       "name": "fetch_12",
       "entry": "fs_ps_fetch",
-      "shader": 99,
+      "shader": 179,
       "defines": [
         "KNIFE_PS_OP=12",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -745,7 +1311,7 @@
     {
       "name": "ps_13",
       "entry": "fs_ps",
-      "shader": 76,
+      "shader": 156,
       "defines": [
         "KNIFE_PS_OP=13"
       ],
@@ -754,7 +1320,7 @@
     {
       "name": "fetch_13",
       "entry": "fs_ps_fetch",
-      "shader": 100,
+      "shader": 180,
       "defines": [
         "KNIFE_PS_OP=13",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -764,7 +1330,7 @@
     {
       "name": "ps_14",
       "entry": "fs_ps",
-      "shader": 77,
+      "shader": 157,
       "defines": [
         "KNIFE_PS_OP=14"
       ],
@@ -773,7 +1339,7 @@
     {
       "name": "fetch_14",
       "entry": "fs_ps_fetch",
-      "shader": 101,
+      "shader": 181,
       "defines": [
         "KNIFE_PS_OP=14",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -783,7 +1349,7 @@
     {
       "name": "ps_15",
       "entry": "fs_ps",
-      "shader": 78,
+      "shader": 158,
       "defines": [
         "KNIFE_PS_OP=15"
       ],
@@ -792,7 +1358,7 @@
     {
       "name": "fetch_15",
       "entry": "fs_ps_fetch",
-      "shader": 102,
+      "shader": 182,
       "defines": [
         "KNIFE_PS_OP=15",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -802,7 +1368,7 @@
     {
       "name": "ps_16",
       "entry": "fs_ps",
-      "shader": 79,
+      "shader": 159,
       "defines": [
         "KNIFE_PS_OP=16"
       ],
@@ -811,7 +1377,7 @@
     {
       "name": "fetch_16",
       "entry": "fs_ps_fetch",
-      "shader": 103,
+      "shader": 183,
       "defines": [
         "KNIFE_PS_OP=16",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -821,7 +1387,7 @@
     {
       "name": "ps_17",
       "entry": "fs_ps",
-      "shader": 80,
+      "shader": 160,
       "defines": [
         "KNIFE_PS_OP=17"
       ],
@@ -830,7 +1396,7 @@
     {
       "name": "fetch_17",
       "entry": "fs_ps_fetch",
-      "shader": 104,
+      "shader": 184,
       "defines": [
         "KNIFE_PS_OP=17",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -840,7 +1406,7 @@
     {
       "name": "ps_18",
       "entry": "fs_ps",
-      "shader": 81,
+      "shader": 161,
       "defines": [
         "KNIFE_PS_OP=18"
       ],
@@ -849,7 +1415,7 @@
     {
       "name": "fetch_18",
       "entry": "fs_ps_fetch",
-      "shader": 105,
+      "shader": 185,
       "defines": [
         "KNIFE_PS_OP=18",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -859,7 +1425,7 @@
     {
       "name": "ps_19",
       "entry": "fs_ps",
-      "shader": 82,
+      "shader": 162,
       "defines": [
         "KNIFE_PS_OP=19"
       ],
@@ -868,7 +1434,7 @@
     {
       "name": "fetch_19",
       "entry": "fs_ps_fetch",
-      "shader": 106,
+      "shader": 186,
       "defines": [
         "KNIFE_PS_OP=19",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -878,7 +1444,7 @@
     {
       "name": "ps_20",
       "entry": "fs_ps",
-      "shader": 83,
+      "shader": 163,
       "defines": [
         "KNIFE_PS_OP=20"
       ],
@@ -887,7 +1453,7 @@
     {
       "name": "fetch_20",
       "entry": "fs_ps_fetch",
-      "shader": 107,
+      "shader": 187,
       "defines": [
         "KNIFE_PS_OP=20",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -897,7 +1463,7 @@
     {
       "name": "ps_21",
       "entry": "fs_ps",
-      "shader": 84,
+      "shader": 164,
       "defines": [
         "KNIFE_PS_OP=21"
       ],
@@ -906,7 +1472,7 @@
     {
       "name": "fetch_21",
       "entry": "fs_ps_fetch",
-      "shader": 108,
+      "shader": 188,
       "defines": [
         "KNIFE_PS_OP=21",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -916,7 +1482,7 @@
     {
       "name": "ps_22",
       "entry": "fs_ps",
-      "shader": 85,
+      "shader": 165,
       "defines": [
         "KNIFE_PS_OP=22"
       ],
@@ -925,7 +1491,7 @@
     {
       "name": "fetch_22",
       "entry": "fs_ps_fetch",
-      "shader": 109,
+      "shader": 189,
       "defines": [
         "KNIFE_PS_OP=22",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -935,7 +1501,7 @@
     {
       "name": "ps_23",
       "entry": "fs_ps",
-      "shader": 86,
+      "shader": 166,
       "defines": [
         "KNIFE_PS_OP=23"
       ],
@@ -944,7 +1510,7 @@
     {
       "name": "fetch_23",
       "entry": "fs_ps_fetch",
-      "shader": 110,
+      "shader": 190,
       "defines": [
         "KNIFE_PS_OP=23",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -954,7 +1520,7 @@
     {
       "name": "ps_24",
       "entry": "fs_ps",
-      "shader": 87,
+      "shader": 167,
       "defines": [
         "KNIFE_PS_OP=24"
       ],
@@ -963,7 +1529,7 @@
     {
       "name": "fetch_24",
       "entry": "fs_ps_fetch",
-      "shader": 111,
+      "shader": 191,
       "defines": [
         "KNIFE_PS_OP=24",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
@@ -985,7 +1551,7 @@
       "source": "knife/vita/shaders/quad_f.cg"
     }
   ],
-  "baseline_source_sha256": "1c8c0e8e273e9d2a06d740d11ed752f61420471d09c109ddeb10b635a466294a",
+  "baseline_source_sha256": null,
   "compiler_sha256": "dae6c92bb97b2b8adfa26a3f85589e80eacf4ba88d2d6189bff4eaa6c87a4e27",
   "flags": [
     "-O3",
@@ -1003,7 +1569,7 @@
   ],
   "compiler_version": "psp2cgc: SDK 3.5.0 build 13276 (Feb 27 2015)",
   "headers": {
-    "knife/vita/shaders/generated/effects.h": "34ee0d38a402537303f1e80a3e87144f88fc8658d5001bcc6426aa768874cd6b",
+    "knife/vita/shaders/generated/effects.h": "e57cdb8cbea2392f72975ec30b4bfcac3d6d2b8aa1ac8f933b6fb3da8f81b7d5",
     "knife/vita/shaders/generated/shaders.h": "aeef6725fa96a3f3a01a30a08c0037573b7b131f4b02fc3454583033aeb35d65"
   },
   "shaders": [
@@ -1014,7 +1580,7 @@
       "defines": [
         "KNIFE_VERTEX_SHADER=1"
       ],
-      "sha256": "84b98324a2eac2d7afec0c5842f9293434bf8ab9de2dd95a573b90af1f61a264",
+      "sha256": "cfc596e55623605966760a5f1513596a49ff77a8d75714998c9b2708ba1ba4b2",
       "repeated_identical": true,
       "primary_instructions": 9,
       "bytes": 436,
@@ -1068,15 +1634,14 @@
           "components": 4,
           "resource": 28
         }
-      ],
-      "before_primary_instructions": 9
+      ]
     },
     {
       "name": "fs_sprite",
       "entry": "fs_sprite",
       "shader": 0,
       "defines": [],
-      "sha256": "f03852f5fe3493ac254fcb272da992301d68f6b9f35b1468a54610796c885b64",
+      "sha256": "ab0715143cbd514c714efdc1e1ff10766c78f869aa7918338e39bce6b83ee3c0",
       "repeated_identical": true,
       "primary_instructions": 149,
       "bytes": 1876,
@@ -1094,15 +1659,14 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 149
+      ]
     },
     {
       "name": "fs_noalpha",
       "entry": "fs_noalpha",
       "shader": 1,
       "defines": [],
-      "sha256": "9ff280f5c7a134ba831d292c12a8af6b69e2ffbf0067a8044c36554773c30454",
+      "sha256": "b3917fb1f8fd02dbb61b443329490ceb5788bf3e8bb441add3c28b1da7eeb827",
       "repeated_identical": true,
       "primary_instructions": 146,
       "bytes": 1852,
@@ -1120,15 +1684,14 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 146
+      ]
     },
     {
       "name": "fs_forcealpha",
       "entry": "fs_forcealpha",
       "shader": 2,
       "defines": [],
-      "sha256": "36c431a1b6cc975dbaf6470571a14ca4b38b4d34a0b6b6dcbb77ae3613d5791e",
+      "sha256": "6576a477100583836c54a33e2f9b084d2846775d16ac2951665a8e0f91e7e45e",
       "repeated_identical": true,
       "primary_instructions": 147,
       "bytes": 1860,
@@ -1146,15 +1709,14 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 147
+      ]
     },
     {
       "name": "fs_fill",
       "entry": "fs_fill",
       "shader": 3,
       "defines": [],
-      "sha256": "1b3f322d0ea4ae10b9afd9f1fc60b4a40b654434cae36f720fdb15a8d3e25d7c",
+      "sha256": "2a3125cac28fd70911cab5cf73e2b384194311b5d3e8c5913f7876408190e5be",
       "repeated_identical": true,
       "primary_instructions": 147,
       "bytes": 1860,
@@ -1172,15 +1734,14 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 147
+      ]
     },
     {
       "name": "fs_text",
       "entry": "fs_text",
       "shader": 4,
       "defines": [],
-      "sha256": "21e0e332a60727d3ff272cf05be45c2b036b81f200cb390c9256b25116b4857d",
+      "sha256": "5eb3d5c90cbcdf0ae573b32ae1ef07af59de867bc05da00607cad6caaf30f1d6",
       "repeated_identical": true,
       "primary_instructions": 61,
       "bytes": 964,
@@ -1192,15 +1753,14 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 61
+      ]
     },
     {
       "name": "fs_rim_text",
       "entry": "fs_rim_text",
       "shader": 5,
       "defines": [],
-      "sha256": "199955c95aaf106ce6bf9e72391adf3c941e4e6123676a3ae7f4fe2fd122014a",
+      "sha256": "36d1a2f2f8c03d49fa34ab0d69b53af24b70f2a5910b4b416ac536ef175170dc",
       "repeated_identical": true,
       "primary_instructions": 207,
       "bytes": 2308,
@@ -1224,15 +1784,14 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 207
+      ]
     },
     {
       "name": "fs_mono",
       "entry": "fs_mono",
       "shader": 6,
       "defines": [],
-      "sha256": "ec30d21f94b09e2f7ed637eceb6a761a37b5e84d872b9443b38db24d85395505",
+      "sha256": "99870af0136a3dffa0724d6eb0ed860d43851f185a27913958fb751056b72fce",
       "repeated_identical": true,
       "primary_instructions": 149,
       "bytes": 1900,
@@ -1250,15 +1809,14 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 149
+      ]
     },
     {
       "name": "fs_nega",
       "entry": "fs_nega",
       "shader": 7,
       "defines": [],
-      "sha256": "d5307c61fdc655ea959667c6699dd021ee25e130f48763eb7e027725f0d729b1",
+      "sha256": "8311a89133e533ad46ca6dcbc15350e32c6399e83f3ea561130e85e14ad8b99f",
       "repeated_identical": true,
       "primary_instructions": 148,
       "bytes": 1868,
@@ -1276,15 +1834,14 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 148
+      ]
     },
     {
       "name": "fs_transition",
       "entry": "fs_transition",
       "shader": 8,
       "defines": [],
-      "sha256": "f66940430ff1ee1800c1ab53824af7bcb19ff5c94ef63d05fb9f295ccaa4ff7b",
+      "sha256": "bcc7bb231e37b937e8de14a460f33087126047372157dad677cc69ecaeb95497",
       "repeated_identical": true,
       "primary_instructions": 28,
       "bytes": 800,
@@ -1314,15 +1871,14 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 28
+      ]
     },
     {
       "name": "fs_rule",
       "entry": "fs_rule",
       "shader": 9,
       "defines": [],
-      "sha256": "b12fbce85d52efa746d8d6da7fd2e77660401a1e5686099adf1b3210f7e443d4",
+      "sha256": "ca3b9dac098ab6ccf800d076a3c47441b1cfd8b5f0dded3595c380cf0e7d11e4",
       "repeated_identical": true,
       "primary_instructions": 166,
       "bytes": 2292,
@@ -1352,15 +1908,14 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 166
+      ]
     },
     {
       "name": "fs_blur",
       "entry": "fs_blur",
       "shader": 10,
       "defines": [],
-      "sha256": "65ab36c4906a7d7d62cb8ded2734d923dc9fa729d3023b381d7b7759127469f5",
+      "sha256": "b789ae3af88f879007f15cebee31da71f14a0a2c63175010b5fe3fda820a29cc",
       "repeated_identical": true,
       "primary_instructions": 63,
       "bytes": 1264,
@@ -1390,15 +1945,14 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 63
+      ]
     },
     {
       "name": "fs_alter",
       "entry": "fs_alter",
       "shader": 11,
       "defines": [],
-      "sha256": "426633e95af9d5cb06db038f9b8a321afab4d9844e2077da665447f54b409eb1",
+      "sha256": "243a69906f3894c44f1a1a3d0241ac7a67b7c8498ba75825e1928a097af08e1b",
       "repeated_identical": true,
       "primary_instructions": 1,
       "bytes": 260,
@@ -1410,15 +1964,14 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 1
+      ]
     },
     {
       "name": "fs_present",
       "entry": "fs_present",
       "shader": 12,
       "defines": [],
-      "sha256": "96b659228520d41606e4a3cce4df87eafd5016364f4cfda9ccf841802bbc02c0",
+      "sha256": "10ef633527683f7aacedec6ca11032746fb9827badeb6951123e38bba06e24f8",
       "repeated_identical": true,
       "primary_instructions": 2,
       "bytes": 268,
@@ -1430,15 +1983,14 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 2
+      ]
     },
     {
       "name": "fs_present_srgb",
       "entry": "fs_present_srgb",
       "shader": 13,
       "defines": [],
-      "sha256": "e5534ce80735eb99e3e56545c758b70e331a83472caa0cd975d1ee99bdf4d425",
+      "sha256": "734e56ee49d920b1c1c2ef36494ccfe56ebdde53e4c87ee8ba8b092ae5473ab5",
       "repeated_identical": true,
       "primary_instructions": 2,
       "bytes": 268,
@@ -1450,15 +2002,14 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 2
+      ]
     },
     {
       "name": "fs_ps",
       "entry": "fs_ps",
       "shader": 14,
       "defines": [],
-      "sha256": "5ebea2fc82afb52bc2fcb7dd3d7388ff41cf16d42dc7288e042f026ac6edc26e",
+      "sha256": "c8c5dd06d93b5728f76076f484e0b15bb09cb742dc60a983a8cf77fd25fb063f",
       "repeated_identical": true,
       "primary_instructions": 614,
       "bytes": 6076,
@@ -1506,15 +2057,14 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 614
+      ]
     },
     {
       "name": "fs_group_composite",
       "entry": "fs_group_composite",
       "shader": 15,
       "defines": [],
-      "sha256": "e8b63fa5384d8fe9706610932e9b47c4e8868c02fd0b67261f656bcc7d475d57",
+      "sha256": "adeb4fcd155a4253b07fff08a55cde0cd663cf14fa742cc1294c2575a83ae694",
       "repeated_identical": true,
       "primary_instructions": 24,
       "bytes": 544,
@@ -1532,15 +2082,14 @@
           "components": 4,
           "resource": 1
         }
-      ],
-      "before_primary_instructions": 24
+      ]
     },
     {
       "name": "fs_sprite_mask",
       "entry": "fs_sprite_mask",
       "shader": 16,
       "defines": [],
-      "sha256": "f6144499564b14cb65c4904893c073a9681db8e8481a8346ec1b705c2044c18f",
+      "sha256": "bb793dfafd0c3f7fb00d475c5657fa0188debb3a100713fbf930244d4bf9044f",
       "repeated_identical": true,
       "primary_instructions": 150,
       "bytes": 1972,
@@ -1570,18 +2119,16 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 150
+      ]
     },
     {
-      "name": "fs_ps_fetch",
+      "name": "optional_17",
       "entry": "fs_ps_fetch",
       "shader": 17,
       "defines": [
-        "KNIFE_RUNTIME_NATIVE_FETCH=1",
-        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+        "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
-      "sha256": "66525ca796371f5751cce89dae6adc544ce6aee1d9c1a94ceef97bd6c60a2a33",
+      "sha256": "edb2196648edeca74d7ef3e1afcb67f29bafc487b10865171be89d54b28a4c48",
       "repeated_identical": true,
       "primary_instructions": 577,
       "bytes": 5780,
@@ -1617,18 +2164,16 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 577
+      ]
     },
     {
-      "name": "fs_ps19_fetch",
+      "name": "optional_18",
       "entry": "fs_ps19_fetch",
       "shader": 18,
       "defines": [
-        "KNIFE_RUNTIME_NATIVE_FETCH=1",
-        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+        "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
-      "sha256": "00d58f15287cf482445cb488ac0f985a998a6ff360d51c6ac1ecbb4ceaba5efe",
+      "sha256": "9d9b1d32bea4c3b27de49bf38288372db5ea2834da63ca5c9e6f425dfde994c2",
       "repeated_identical": true,
       "primary_instructions": 227,
       "bytes": 2844,
@@ -1664,18 +2209,17 @@
           "components": 4,
           "resource": 3
         }
-      ],
-      "before_primary_instructions": 227
+      ]
     },
     {
-      "name": "fs_ps19_group_fetch",
+      "name": "optional_19",
       "entry": "fs_ps19_group_fetch",
       "shader": 19,
       "defines": [
         "KNIFE_RUNTIME_NATIVE_FETCH=1",
         "KNIFE_RUNTIME_PS_SPECIALIZED=1"
       ],
-      "sha256": "c416af8425d737f62d4bcfc8ffa51f7c30596e53445b00606985c71bfb6abbef",
+      "sha256": "baea6c4debdeba180f15580bb7eb647956f55d29c384639f2b425806197c3ccd",
       "repeated_identical": true,
       "primary_instructions": 35,
       "bytes": 632,
@@ -1693,18 +2237,17 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 35
+      ]
     },
     {
-      "name": "fs_ps11_fetch",
+      "name": "optional_20",
       "entry": "fs_ps11_fetch",
       "shader": 20,
       "defines": [
         "KNIFE_RUNTIME_NATIVE_FETCH=1",
         "KNIFE_RUNTIME_PS_SPECIALIZED=1"
       ],
-      "sha256": "ab4db3bdaa21f660f79e59976bf4d82e2ea5fe33c04dc0770f0d6f781d441d6b",
+      "sha256": "32db337a807e5033e982a73bb36229f63e75d86df0c344cfbee6dd2ed2827463",
       "repeated_identical": true,
       "primary_instructions": 35,
       "bytes": 556,
@@ -1716,38 +2259,48 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 35
+      ]
     },
     {
-      "name": "fs_ps13_fetch",
+      "name": "optional_21",
       "entry": "fs_ps13_fetch",
       "shader": 21,
       "defines": [
         "KNIFE_RUNTIME_NATIVE_FETCH=1",
         "KNIFE_RUNTIME_PS_SPECIALIZED=1"
       ],
-      "sha256": "a49b144b6f7b70eaf02005df69d9f54c07834a4aaea909b468f59de27eaf9e0d",
+      "sha256": "b07340109afd13b3bd9e56c1f309d50b1d7c0adbfc454fa9701648d528b20ba0",
       "repeated_identical": true,
-      "primary_instructions": 37,
-      "bytes": 572,
+      "primary_instructions": 42,
+      "bytes": 712,
       "flags": 1587399,
       "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
         {
           "name": "tex0",
           "category": 2,
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 37
+      ]
     },
     {
-      "name": "fs_sprite_plain",
+      "name": "optional_22",
       "entry": "fs_sprite_plain",
       "shader": 22,
       "defines": [],
-      "sha256": "10a8fe9fc13f3b611380dd5f34bb9598833e96d44373d026ecd0b0d4dabf35d8",
+      "sha256": "736b1930804eb6a5d589c0f801c5314d465eb831c42b62a2cfff57581396b2cc",
       "repeated_identical": true,
       "primary_instructions": 9,
       "bytes": 324,
@@ -1759,18 +2312,17 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 9
+      ]
     },
     {
-      "name": "fs_ps19_plain_fetch",
+      "name": "optional_23",
       "entry": "fs_ps19_plain_fetch",
       "shader": 23,
       "defines": [
         "KNIFE_RUNTIME_NATIVE_FETCH=1",
         "KNIFE_RUNTIME_PS_SPECIALIZED=1"
       ],
-      "sha256": "64b67011ea546298f343b2fa29781b69a1696fb96455288b4539b6146a60e636",
+      "sha256": "2a3a723b58f077e5790e23905a7256aa2e8fda035e44c73b95cb75212890a119",
       "repeated_identical": true,
       "primary_instructions": 26,
       "bytes": 576,
@@ -1794,18 +2346,17 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 26
+      ]
     },
     {
-      "name": "fs_ps2_fetch",
+      "name": "optional_25",
       "entry": "fs_ps2_fetch",
       "shader": 25,
       "defines": [
         "KNIFE_RUNTIME_NATIVE_FETCH=1",
         "KNIFE_RUNTIME_PS_SPECIALIZED=1"
       ],
-      "sha256": "59bc177f48f716fee1fcc6ca12f809efeb99e685f9adc68abde5051c03f6d688",
+      "sha256": "78fce4e747cf3467a95985ec86da24e0732b45e684a6786c942bf1c05e6551a1",
       "repeated_identical": true,
       "primary_instructions": 19,
       "bytes": 420,
@@ -1817,15 +2368,14 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 19
+      ]
     },
     {
-      "name": "fs_forcealpha_plain",
+      "name": "optional_26",
       "entry": "fs_forcealpha_plain",
       "shader": 26,
       "defines": [],
-      "sha256": "1a67d3a7dba2fa599298b1aca5b9cde283e6eeaa3e22dce1deff25ef16aab1a2",
+      "sha256": "3ed96e0eb4b5f0359e43ea110a2cd24d64ae0f0263ff804b232efebb409b583d",
       "repeated_identical": true,
       "primary_instructions": 5,
       "bytes": 292,
@@ -1837,15 +2387,14 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 5
+      ]
     },
     {
-      "name": "fs_rim_text_batched",
+      "name": "optional_28",
       "entry": "fs_rim_text_batched",
       "shader": 28,
       "defines": [],
-      "sha256": "916ddc504dba1ca5d7db4c5a3643d8945a089334eac13e9a109760d9d2688589",
+      "sha256": "b9bc4f5dc9819e69c7583cdcf77e5e02d58e934a5659e5adc4923fd7e2c20737",
       "repeated_identical": true,
       "primary_instructions": 226,
       "bytes": 2420,
@@ -1863,11 +2412,124 @@
           "components": 4,
           "resource": 0
         }
-      ],
-      "before_primary_instructions": 226
+      ]
     },
     {
-      "name": "chain_2_2",
+      "name": "optional_29",
+      "entry": "fs_ps7_fetch",
+      "shader": 29,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ],
+      "sha256": "b3d075d5a3b0be88359e40f58edacff40286a37a86d4b9911ac33dcb5fe9f122",
+      "repeated_identical": true,
+      "primary_instructions": 233,
+      "bytes": 2892,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_30",
+      "entry": "fs_ps1_plain_fetch",
+      "shader": 30,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ],
+      "sha256": "d485a46efba6bd70aae857408fff65be4518a1191d9759c998ff77ec042b6006",
+      "repeated_identical": true,
+      "primary_instructions": 26,
+      "bytes": 576,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_31",
+      "entry": "fs_ps6_plain_fetch",
+      "shader": 31,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ],
+      "sha256": "a328b8148e0517c4ad5b63f94f88d9e6fc8a73a7e243505994a0cf4c9ac525b2",
+      "repeated_identical": true,
+      "primary_instructions": 36,
+      "bytes": 688,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_32",
       "entry": "fs_ps_chain2_fetch",
       "shader": 32,
       "defines": [
@@ -1876,7 +2538,7 @@
         "KNIFE_CHAIN_OP_A=2",
         "KNIFE_CHAIN_OP_B=2"
       ],
-      "sha256": "030f7f390908433f143390ff08f424d10c1495677bb64dc3ad5331bd0d0fecde",
+      "sha256": "1ce148fcb613319e26ff3fa4f22fd0448034dfcf05e81f169c8752598596fae2",
       "repeated_identical": true,
       "primary_instructions": 37,
       "bytes": 600,
@@ -1894,11 +2556,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 37
+      ]
     },
     {
-      "name": "chain_2_11",
+      "name": "optional_33",
       "entry": "fs_ps_chain2_fetch",
       "shader": 33,
       "defines": [
@@ -1907,7 +2568,7 @@
         "KNIFE_CHAIN_OP_A=2",
         "KNIFE_CHAIN_OP_B=11"
       ],
-      "sha256": "f6e07c683d24b199b51a5abf92fd6a88eb86077a61e1ea701bf675abfdf0c783",
+      "sha256": "86ac823dea056bb160c56c189a59dc51b2af0fce3ce992a85fa243562e569e8a",
       "repeated_identical": true,
       "primary_instructions": 53,
       "bytes": 736,
@@ -1925,11 +2586,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 53
+      ]
     },
     {
-      "name": "chain_2_13",
+      "name": "optional_34",
       "entry": "fs_ps_chain2_fetch",
       "shader": 34,
       "defines": [
@@ -1938,7 +2598,7 @@
         "KNIFE_CHAIN_OP_A=2",
         "KNIFE_CHAIN_OP_B=13"
       ],
-      "sha256": "ecae6892313ac8df3d416736ddbb735523d08bb0cef6a9b4497c114def9afcf5",
+      "sha256": "dda572daf8f174e591ad5f9f79bfab6da22ced84ddbfa2671f30d955ab1c9586",
       "repeated_identical": true,
       "primary_instructions": 54,
       "bytes": 744,
@@ -1956,11 +2616,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 54
+      ]
     },
     {
-      "name": "chain_2_19",
+      "name": "optional_35",
       "entry": "fs_ps_chain2_fetch",
       "shader": 35,
       "defines": [
@@ -1969,7 +2628,7 @@
         "KNIFE_CHAIN_OP_A=2",
         "KNIFE_CHAIN_OP_B=19"
       ],
-      "sha256": "4cea30274ad9eb5e5385d1819f83bf6319a710656f3487fe583ad5a88b2d8648",
+      "sha256": "59a55cb56d33eff26aaeab9815a571ce0ab84b5d592982549e9729f6be646c2f",
       "repeated_identical": true,
       "primary_instructions": 35,
       "bytes": 584,
@@ -1987,11 +2646,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 35
+      ]
     },
     {
-      "name": "chain_11_2",
+      "name": "optional_36",
       "entry": "fs_ps_chain2_fetch",
       "shader": 36,
       "defines": [
@@ -2000,7 +2658,7 @@
         "KNIFE_CHAIN_OP_A=11",
         "KNIFE_CHAIN_OP_B=2"
       ],
-      "sha256": "a1290c4507b3fadac8d7703aee18cff46c4ec10dc886db3511c57f2684f83029",
+      "sha256": "cf9e45ea7d7e57a7c69a8e16847ff8e5a51c2fabfd30956b9cb614bb7d4e606b",
       "repeated_identical": true,
       "primary_instructions": 53,
       "bytes": 736,
@@ -2018,11 +2676,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 53
+      ]
     },
     {
-      "name": "chain_11_11",
+      "name": "optional_37",
       "entry": "fs_ps_chain2_fetch",
       "shader": 37,
       "defines": [
@@ -2031,7 +2688,7 @@
         "KNIFE_CHAIN_OP_A=11",
         "KNIFE_CHAIN_OP_B=11"
       ],
-      "sha256": "867d562f7b5491caa5059f1bde46599ff1905f2f84a16a8bc7e2096f3893ff58",
+      "sha256": "183108cb6ed2cafb06aabf6752ae6a3704a9f3677946eacc88387b9cc531d904",
       "repeated_identical": true,
       "primary_instructions": 69,
       "bytes": 864,
@@ -2049,11 +2706,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 69
+      ]
     },
     {
-      "name": "chain_11_13",
+      "name": "optional_38",
       "entry": "fs_ps_chain2_fetch",
       "shader": 38,
       "defines": [
@@ -2062,7 +2718,7 @@
         "KNIFE_CHAIN_OP_A=11",
         "KNIFE_CHAIN_OP_B=13"
       ],
-      "sha256": "d1755e6b4ca96a07ca4cfb88c96a025255c9ed5d68fbb651bd6ea7fd14e7bff8",
+      "sha256": "aa05e61c85df4dc40c9191513c478741ad93e15a39cffe19ed538c23de1b5344",
       "repeated_identical": true,
       "primary_instructions": 70,
       "bytes": 872,
@@ -2080,11 +2736,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 70
+      ]
     },
     {
-      "name": "chain_11_19",
+      "name": "optional_39",
       "entry": "fs_ps_chain2_fetch",
       "shader": 39,
       "defines": [
@@ -2093,7 +2748,7 @@
         "KNIFE_CHAIN_OP_A=11",
         "KNIFE_CHAIN_OP_B=19"
       ],
-      "sha256": "da18d4b06b5a7d2b4a4c8aa1cfb41e2a69195caf48da2217b55de864ca362727",
+      "sha256": "e399c66591def63b78d659d2e9711c73519f2f61ed1b960674973f61e56e540a",
       "repeated_identical": true,
       "primary_instructions": 51,
       "bytes": 720,
@@ -2111,11 +2766,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 51
+      ]
     },
     {
-      "name": "chain_13_2",
+      "name": "optional_40",
       "entry": "fs_ps_chain2_fetch",
       "shader": 40,
       "defines": [
@@ -2124,7 +2778,7 @@
         "KNIFE_CHAIN_OP_A=13",
         "KNIFE_CHAIN_OP_B=2"
       ],
-      "sha256": "2f3f2b916b1ce84bf06ba17c949d6c4e6358be9fd0ec72951f04dd90dc08a2a1",
+      "sha256": "cc84553771030b419616317168dd39b8c9a82929effbfad367e281cb1b5f7e71",
       "repeated_identical": true,
       "primary_instructions": 55,
       "bytes": 752,
@@ -2142,11 +2796,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 55
+      ]
     },
     {
-      "name": "chain_13_11",
+      "name": "optional_41",
       "entry": "fs_ps_chain2_fetch",
       "shader": 41,
       "defines": [
@@ -2155,7 +2808,7 @@
         "KNIFE_CHAIN_OP_A=13",
         "KNIFE_CHAIN_OP_B=11"
       ],
-      "sha256": "ce330d9da20f607ddc5e2f459d28634cc77960e0d84d3642ba9e4be3b5882965",
+      "sha256": "03806500e561a808590734db437bb628408b5bd7f3ef73a45a9fc37462c98a09",
       "repeated_identical": true,
       "primary_instructions": 71,
       "bytes": 880,
@@ -2173,11 +2826,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 71
+      ]
     },
     {
-      "name": "chain_13_13",
+      "name": "optional_42",
       "entry": "fs_ps_chain2_fetch",
       "shader": 42,
       "defines": [
@@ -2186,7 +2838,7 @@
         "KNIFE_CHAIN_OP_A=13",
         "KNIFE_CHAIN_OP_B=13"
       ],
-      "sha256": "ddcb71709b5be6bc137968dfe1343f7406b64b67aea96f160f5703580fcb401d",
+      "sha256": "011b351a848756fbe1837b4a6f7d53ab868bffd3f1459417167360f834bbc911",
       "repeated_identical": true,
       "primary_instructions": 72,
       "bytes": 888,
@@ -2204,11 +2856,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 72
+      ]
     },
     {
-      "name": "chain_13_19",
+      "name": "optional_43",
       "entry": "fs_ps_chain2_fetch",
       "shader": 43,
       "defines": [
@@ -2217,7 +2868,7 @@
         "KNIFE_CHAIN_OP_A=13",
         "KNIFE_CHAIN_OP_B=19"
       ],
-      "sha256": "5b770c1434412e75efd3939981cfadda3db3a5ac03d2822ebdcd0533e79bc39c",
+      "sha256": "208c22ddf2dc2e12d793f34b410c050aabbf8d3dac5cacd2969ec71972f50c91",
       "repeated_identical": true,
       "primary_instructions": 53,
       "bytes": 736,
@@ -2235,11 +2886,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 53
+      ]
     },
     {
-      "name": "chain_19_2",
+      "name": "optional_44",
       "entry": "fs_ps_chain2_fetch",
       "shader": 44,
       "defines": [
@@ -2248,7 +2898,7 @@
         "KNIFE_CHAIN_OP_A=19",
         "KNIFE_CHAIN_OP_B=2"
       ],
-      "sha256": "c1541bac2b8309cb83684ba45aa0ebb5c3b4122a9be17706c52dae68021ea5b2",
+      "sha256": "7a39871e1b73b42b01b608e1371bfdf98cf0f6e1375c763a9c6c778093ddfbad",
       "repeated_identical": true,
       "primary_instructions": 35,
       "bytes": 584,
@@ -2266,11 +2916,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 35
+      ]
     },
     {
-      "name": "chain_19_11",
+      "name": "optional_45",
       "entry": "fs_ps_chain2_fetch",
       "shader": 45,
       "defines": [
@@ -2279,7 +2928,7 @@
         "KNIFE_CHAIN_OP_A=19",
         "KNIFE_CHAIN_OP_B=11"
       ],
-      "sha256": "792faafd52c7b914e09ba6c1724a6e833060a451cc52695c5ae85df7f92ab81d",
+      "sha256": "56e0d43c420aa4c3e7526f3f63dd5520c68a7011463b7611507a2dff6dfb40e3",
       "repeated_identical": true,
       "primary_instructions": 51,
       "bytes": 720,
@@ -2297,11 +2946,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 51
+      ]
     },
     {
-      "name": "chain_19_13",
+      "name": "optional_46",
       "entry": "fs_ps_chain2_fetch",
       "shader": 46,
       "defines": [
@@ -2310,7 +2958,7 @@
         "KNIFE_CHAIN_OP_A=19",
         "KNIFE_CHAIN_OP_B=13"
       ],
-      "sha256": "cdb3308b33d6e956793c9c3409057aee4a707045dddf15c3eaf4582fbedc1e79",
+      "sha256": "ac4cc7cff56b8c3238e04c85ab1dcf22d04272cb5e15016100969424ab2742df",
       "repeated_identical": true,
       "primary_instructions": 52,
       "bytes": 728,
@@ -2328,11 +2976,10 @@
           "components": 4,
           "resource": 2
         }
-      ],
-      "before_primary_instructions": 52
+      ]
     },
     {
-      "name": "chain_19_19",
+      "name": "optional_47",
       "entry": "fs_ps_chain2_fetch",
       "shader": 47,
       "defines": [
@@ -2341,7 +2988,7 @@
         "KNIFE_CHAIN_OP_A=19",
         "KNIFE_CHAIN_OP_B=19"
       ],
-      "sha256": "35084aabe52d276a96491ddc52e879f4d62be7a19638be130c308c56f8e3cf5f",
+      "sha256": "051ecb60f7e439d6848396cb85a956f12d7ab394bc39fa8616a5a2f323a5d20e",
       "repeated_identical": true,
       "primary_instructions": 33,
       "bytes": 568,
@@ -2359,18 +3006,2118 @@
           "components": 4,
           "resource": 2
         }
+      ]
+    },
+    {
+      "name": "optional_48",
+      "entry": "fs_ps7_plain_fetch",
+      "shader": 48,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
       ],
-      "before_primary_instructions": 33
+      "sha256": "078ab4645e1c5ef666f154b8f7d4e7fca0a4dd9a8214d168046a3581fa4ebbae",
+      "repeated_identical": true,
+      "primary_instructions": 36,
+      "bytes": 720,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_49",
+      "entry": "fs_ps1_plain_half_fetch",
+      "shader": 49,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "8414c6ffb8ab0fdf3ef743b69aebc10ca849e87a0ea91bef010a25d2d99c9d30",
+      "repeated_identical": true,
+      "primary_instructions": 26,
+      "bytes": 576,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_50",
+      "entry": "fs_ps6_plain_half_fetch",
+      "shader": 50,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "fd5c85129649d29076a6cda3a614e458fd721f2bb8a239b9a5b8d050daf87dc7",
+      "repeated_identical": true,
+      "primary_instructions": 36,
+      "bytes": 688,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_51",
+      "entry": "fs_ps7_plain_half_fetch",
+      "shader": 51,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "5414ba843fd6adc7f5ae01e24cd8b9872f1da16fc2ef06b583b1bf3c560d21fc",
+      "repeated_identical": true,
+      "primary_instructions": 32,
+      "bytes": 632,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_52",
+      "entry": "fs_ps13_plain_half_fetch",
+      "shader": 52,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "3bc22da2e181b80cc13679a399f0d95ddc41b5fcc53c62190e3d81385832ccbf",
+      "repeated_identical": true,
+      "primary_instructions": 42,
+      "bytes": 712,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_53",
+      "entry": "fs_blur_weights",
+      "shader": 53,
+      "defines": [
+        "KNIFE_RUNTIME_BLUR_WEIGHTS=1"
+      ],
+      "sha256": "10f357873704fe71fd2540c2bf6e8e07d35d29938e4367ecaf6b778dd2bb2533",
+      "repeated_identical": true,
+      "primary_instructions": 67,
+      "bytes": 1256,
+      "flags": 1576967,
+      "parameters": [
+        {
+          "name": "uTex0Size",
+          "category": 1,
+          "components": 2,
+          "resource": 0
+        },
+        {
+          "name": "uBlurWeights",
+          "category": 1,
+          "components": 1,
+          "resource": 2
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 36
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 40
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_54",
+      "entry": "fs_ps1_full_fetch",
+      "shader": 54,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ],
+      "sha256": "4e2eb56c792d9148c9e707600af52459089644f3f844c85c9ff74e2d15416a6c",
+      "repeated_identical": true,
+      "primary_instructions": 228,
+      "bytes": 2852,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_55",
+      "entry": "fs_ps6_full_fetch",
+      "shader": 55,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ],
+      "sha256": "0f74fca77d64cd94157845f1fa7b7ccab52b12a8dec6aba70cd932f3f607c852",
+      "repeated_identical": true,
+      "primary_instructions": 238,
+      "bytes": 2956,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_56",
+      "entry": "fs_ps13_full_fetch",
+      "shader": 56,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1"
+      ],
+      "sha256": "61a55b4d5c4acbdb34f2383b62ed49b253375d7f74e70e28377fa072cdbfab8a",
+      "repeated_identical": true,
+      "primary_instructions": 244,
+      "bytes": 2980,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_57",
+      "entry": "fs_ps_chain2_fetch",
+      "shader": 57,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_CHAIN_OP_A=7",
+        "KNIFE_CHAIN_OP_B=7"
+      ],
+      "sha256": "2fcad12e897bf580a9ab2659ea58c60eb1b0da416e33c6750e0bc3bae0b438c8",
+      "repeated_identical": true,
+      "primary_instructions": 51,
+      "bytes": 720,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        }
+      ]
+    },
+    {
+      "name": "optional_64",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 64,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=1"
+      ],
+      "sha256": "af24a7dae2bd8e2c96634eb7c0a9f9047a9b3233e784b85a4b05d1f7b4b69075",
+      "repeated_identical": true,
+      "primary_instructions": 228,
+      "bytes": 2852,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_65",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 65,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=2"
+      ],
+      "sha256": "1a252807fbc46ae206afe5e801007c0fc3d898cb30ab68b3dd2e7bddbf251aac",
+      "repeated_identical": true,
+      "primary_instructions": 227,
+      "bytes": 2844,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_66",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 66,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=3"
+      ],
+      "sha256": "ca0a0b0aadfedd6e3b124ed508512ecc9aac85cde3f4678de59e1cde4463a1b4",
+      "repeated_identical": true,
+      "primary_instructions": 227,
+      "bytes": 2844,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_67",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 67,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=4"
+      ],
+      "sha256": "0589afe82e69484599e9e7eb3228830855bc64564b1530404f23c9e31d566900",
+      "repeated_identical": true,
+      "primary_instructions": 229,
+      "bytes": 2860,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_68",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 68,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=5"
+      ],
+      "sha256": "31374a09044bebb457a25950b129009afd2e1c611408d87a469c0e267fbf4502",
+      "repeated_identical": true,
+      "primary_instructions": 237,
+      "bytes": 2924,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_69",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 69,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=6"
+      ],
+      "sha256": "623f6d3818f4e4a6d5a78c6e35c4a42ca3538c00a8d3eb0a7c56569232116f7e",
+      "repeated_identical": true,
+      "primary_instructions": 238,
+      "bytes": 2956,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_70",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 70,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=7"
+      ],
+      "sha256": "c7d89e91bf8da73c4c7bceb1800d66fd9a74f05cdd54d1d524715959fa808d11",
+      "repeated_identical": true,
+      "primary_instructions": 233,
+      "bytes": 2892,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_71",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 71,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=8"
+      ],
+      "sha256": "94aca288b0f402aa554fd6882209c6e528bf08438eb56abaadfd541c1e18cb67",
+      "repeated_identical": true,
+      "primary_instructions": 227,
+      "bytes": 2844,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_72",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 72,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=9"
+      ],
+      "sha256": "9a7c0bc24d28c28d2b8307a1ac5e35cf9d8492a045dc5fd78a9149ed0e7ac18b",
+      "repeated_identical": true,
+      "primary_instructions": 225,
+      "bytes": 2828,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_73",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 73,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=10"
+      ],
+      "sha256": "42d66257405ba9f305fd3dcb583a0eeb05fda86a5ded275ecbffc9633a028a51",
+      "repeated_identical": true,
+      "primary_instructions": 227,
+      "bytes": 2844,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_74",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 74,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=11"
+      ],
+      "sha256": "2dac24faaac2fdbf43aa7b99c552499fdbf264d676c91da179c0ff318ffce3f3",
+      "repeated_identical": true,
+      "primary_instructions": 241,
+      "bytes": 2972,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_75",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 75,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=12"
+      ],
+      "sha256": "f8b1647764a99a4b40c491e17d2e7a4ac7948f4711c9c3105ce49aefb7c1f5f4",
+      "repeated_identical": true,
+      "primary_instructions": 243,
+      "bytes": 2988,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_76",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 76,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=13"
+      ],
+      "sha256": "fafc4a6779c1b552f725adb086b108bda283b3a572a9f1ca44b44c75cc3a3b58",
+      "repeated_identical": true,
+      "primary_instructions": 244,
+      "bytes": 2980,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_77",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 77,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=14"
+      ],
+      "sha256": "3b16bc83496ce57266057d22f9ad6c2e10016d8f7abb8e246f7f144fadc8d126",
+      "repeated_identical": true,
+      "primary_instructions": 246,
+      "bytes": 2996,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_78",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 78,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=15"
+      ],
+      "sha256": "7697de8b52585743b911fa39340c8a5124a0c81cba5155ef6be19f4f3246bc05",
+      "repeated_identical": true,
+      "primary_instructions": 227,
+      "bytes": 2844,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_79",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 79,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=16"
+      ],
+      "sha256": "ae7f9d6235abedcdd2e900cb0b5a4658ef4a3cbe74be7b68338d706813a2f6ec",
+      "repeated_identical": true,
+      "primary_instructions": 192,
+      "bytes": 2548,
+      "flags": 1585347,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_80",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 80,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=17"
+      ],
+      "sha256": "fcb02446a42301bbfa77bf218364b2b58637b6ae9d11b141340d89eebdf0316f",
+      "repeated_identical": true,
+      "primary_instructions": 193,
+      "bytes": 2556,
+      "flags": 1585347,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_81",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 81,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=18"
+      ],
+      "sha256": "b8f8d5391400d218e8159f316aef027a192ce73d2dd1f098284b6cdb696724f1",
+      "repeated_identical": true,
+      "primary_instructions": 163,
+      "bytes": 2120,
+      "flags": 1585219,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_82",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 82,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=19"
+      ],
+      "sha256": "65c996fc75b1b2704e8c0dfc1b5e94543772c2f6214629f8f169a9ec88cc22b5",
+      "repeated_identical": true,
+      "primary_instructions": 227,
+      "bytes": 2844,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_83",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 83,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=20"
+      ],
+      "sha256": "0b3219b887e3bba8734c706e25d999c68f079e6897983310e033b83b48d2467c",
+      "repeated_identical": true,
+      "primary_instructions": 227,
+      "bytes": 2844,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_84",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 84,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=21"
+      ],
+      "sha256": "f6b9c7a9fdbe743d0ee700d619bf686dc84ce25af2219d97147aa520344a43f9",
+      "repeated_identical": true,
+      "primary_instructions": 199,
+      "bytes": 2588,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_85",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 85,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=22"
+      ],
+      "sha256": "088dabd79c28f8a322bc67ce50c461d2286adde321134b51616f303ba86d41ae",
+      "repeated_identical": true,
+      "primary_instructions": 195,
+      "bytes": 2572,
+      "flags": 1585347,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_86",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 86,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=23"
+      ],
+      "sha256": "eb3fd4899e06bfd6c6d5e76b96802dfeaaddf598626490eb4ca79b91974bc68c",
+      "repeated_identical": true,
+      "primary_instructions": 228,
+      "bytes": 2852,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_87",
+      "entry": "fs_ps_operation_fetch",
+      "shader": 87,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_PS_FULL_OP=24"
+      ],
+      "sha256": "e7d221082df11de54a0a1cce5a2f677be7b5a2a049c196db76293554c92cb635",
+      "repeated_identical": true,
+      "primary_instructions": 222,
+      "bytes": 2804,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        },
+        {
+          "name": "soft_lut",
+          "category": 2,
+          "components": 4,
+          "resource": 3
+        }
+      ]
+    },
+    {
+      "name": "optional_88",
+      "entry": "fs_material_88",
+      "shader": 88,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=88",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "579f9e8c016b1e5648b78fe224e8a36fdf73094551a6e55633fee735c26ac53c",
+      "repeated_identical": true,
+      "primary_instructions": 18,
+      "bytes": 412,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_89",
+      "entry": "fs_material_89",
+      "shader": 89,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=89",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "738b713ca03bb7d0a99a3882c14c57d5e092ef7b7740ce9f82404f3570377cdb",
+      "repeated_identical": true,
+      "primary_instructions": 18,
+      "bytes": 412,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_90",
+      "entry": "fs_material_90",
+      "shader": 90,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=90",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "20321e79db801c65b1b96cba0ec204e3c42dea5db48a32e3dee0a68229fa1f12",
+      "repeated_identical": true,
+      "primary_instructions": 28,
+      "bytes": 524,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_91",
+      "entry": "fs_material_91",
+      "shader": 91,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=91",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "b37ca7a5d99a2a37128556e6f4e778501dfe5414319a8360a5bb944a34682611",
+      "repeated_identical": true,
+      "primary_instructions": 31,
+      "bytes": 524,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_92",
+      "entry": "fs_material_92",
+      "shader": 92,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=92"
+      ],
+      "sha256": "8b3620cbf8faa31f1c37b7bf0881763cfa0e192a89670952f672c65d93738da7",
+      "repeated_identical": true,
+      "primary_instructions": 27,
+      "bytes": 492,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_93",
+      "entry": "fs_material_93",
+      "shader": 93,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=93"
+      ],
+      "sha256": "d20170734fdf7b74a40c38ef2e48ff8fde9215d6609c39da4932cc9f9dd9d482",
+      "repeated_identical": true,
+      "primary_instructions": 25,
+      "bytes": 476,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_94",
+      "entry": "fs_material_94",
+      "shader": 94,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=94",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "e80682ad8474e01843a00becffbd846a0deda82c06a5c742ed9b02c0fca137ad",
+      "repeated_identical": true,
+      "primary_instructions": 34,
+      "bytes": 548,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_95",
+      "entry": "fs_material_95",
+      "shader": 95,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=95",
+        "KNIFE_RUNTIME_HALF_COLOR=1"
+      ],
+      "sha256": "8a4f6d3727166c99715259870ea2befe04b034d61cc3ba5f471b82e087033a30",
+      "repeated_identical": true,
+      "primary_instructions": 36,
+      "bytes": 564,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_96",
+      "entry": "fs_material_96",
+      "shader": 96,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=96"
+      ],
+      "sha256": "b196d9dcdc594a00ac9f94aeeec8e570dfabaeb1150f564e8d49150c04f37f13",
+      "repeated_identical": true,
+      "primary_instructions": 75,
+      "bytes": 1208,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_97",
+      "entry": "fs_material_97",
+      "shader": 97,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=97"
+      ],
+      "sha256": "fdd8b23eb0f63e1d80732b6127cc725c2e8b95f6ed070c51493a4e004eb99650",
+      "repeated_identical": true,
+      "primary_instructions": 86,
+      "bytes": 1320,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_98",
+      "entry": "fs_material_98",
+      "shader": 98,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=98"
+      ],
+      "sha256": "ad32ea011b6529dd4b30af5438c74b51035ef331ccfc3f7f29e7ed3f4e02e85f",
+      "repeated_identical": true,
+      "primary_instructions": 81,
+      "bytes": 1264,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_99",
+      "entry": "fs_material_99",
+      "shader": 99,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=99"
+      ],
+      "sha256": "636948261046bb443b542e257b3e8e151f8d917026f112504148a13e46b1dc1c",
+      "repeated_identical": true,
+      "primary_instructions": 92,
+      "bytes": 1344,
+      "flags": 1585351,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_100",
+      "entry": "fs_material_100",
+      "shader": 100,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=100"
+      ],
+      "sha256": "ba4c60be1bcb5371c5b5d4a6def408cbd4d060218f1ecea655cc7466f05c4149",
+      "repeated_identical": true,
+      "primary_instructions": 29,
+      "bytes": 656,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_101",
+      "entry": "fs_material_101",
+      "shader": 101,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=101"
+      ],
+      "sha256": "95359609a6aae5294c003f7c9f4445f7a897994b69077dbe4d5270ed28902a7b",
+      "repeated_identical": true,
+      "primary_instructions": 31,
+      "bytes": 672,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_102",
+      "entry": "fs_material_102",
+      "shader": 102,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=102"
+      ],
+      "sha256": "5f7a9b1b480c40aaa5b93932a5aed75eabb28727615ef49d836d5b5d02266b6d",
+      "repeated_identical": true,
+      "primary_instructions": 40,
+      "bytes": 744,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_103",
+      "entry": "fs_material_103",
+      "shader": 103,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=103"
+      ],
+      "sha256": "b86cb840205a6703fcf18aedfcc68407e94112f05d233cce9d3f82795a57cdba",
+      "repeated_identical": true,
+      "primary_instructions": 44,
+      "bytes": 800,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_104",
+      "entry": "fs_material_104",
+      "shader": 104,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=104"
+      ],
+      "sha256": "9d998a143a33b6ba4459f0dbfb06b49586642065101300ee967a559b64dc989d",
+      "repeated_identical": true,
+      "primary_instructions": 49,
+      "bytes": 816,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tu.params",
+          "category": 1,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tu.params2",
+          "category": 1,
+          "components": 4,
+          "resource": 4
+        },
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        }
+      ]
+    },
+    {
+      "name": "optional_105",
+      "entry": "fs_material_105",
+      "shader": 105,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=105"
+      ],
+      "sha256": "5c5c8e38f6196041976663858d4f8b23abe7ddd508df72aff23c614e65f4f3e4",
+      "repeated_identical": true,
+      "primary_instructions": 47,
+      "bytes": 752,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        }
+      ]
+    },
+    {
+      "name": "optional_106",
+      "entry": "fs_material_106",
+      "shader": 106,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=106"
+      ],
+      "sha256": "1fe1ba1f3ce166bfe3454bbbfe0e45d7e6eb2a1a3f939f1c05e33e43fae4c0a8",
+      "repeated_identical": true,
+      "primary_instructions": 35,
+      "bytes": 632,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        }
+      ]
+    },
+    {
+      "name": "optional_107",
+      "entry": "fs_material_107",
+      "shader": 107,
+      "defines": [
+        "KNIFE_RUNTIME_NATIVE_FETCH=1",
+        "KNIFE_RUNTIME_PS_SPECIALIZED=1",
+        "KNIFE_MATERIAL_VARIANT=107"
+      ],
+      "sha256": "411046a244b77240d088100aa146eaf4258eff01277ac92cc3b91ebe21bfc9a9",
+      "repeated_identical": true,
+      "primary_instructions": 58,
+      "bytes": 824,
+      "flags": 1587399,
+      "parameters": [
+        {
+          "name": "tex0",
+          "category": 2,
+          "components": 4,
+          "resource": 0
+        },
+        {
+          "name": "tex2",
+          "category": 2,
+          "components": 4,
+          "resource": 2
+        }
+      ]
     },
     {
       "name": "plain_sprite",
       "entry": "fs_sprite",
-      "shader": 48,
+      "shader": 128,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
       "fallback": 0,
-      "sha256": "5f9162aecb008d6457a30e043a76fe63c06e5d975eb13cb160e57ead0999d083",
+      "sha256": "6674759e2132fd6a0da49c81d65a321e5de0695141a2130c9d1188131a6a8595",
       "repeated_identical": true,
       "primary_instructions": 11,
       "bytes": 356,
@@ -2388,12 +5135,12 @@
     {
       "name": "plain_noalpha",
       "entry": "fs_noalpha",
-      "shader": 49,
+      "shader": 129,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
       "fallback": 1,
-      "sha256": "69a95a301051483e15370a278f4b4acad57a3ab02e6ff855252524bd88071c53",
+      "sha256": "e9c62cbca01a7b4a0baaa3e3b12933e0d10ab0fb4706cc0ce19bd31f728b2a6a",
       "repeated_identical": true,
       "primary_instructions": 8,
       "bytes": 332,
@@ -2411,12 +5158,12 @@
     {
       "name": "plain_forcealpha",
       "entry": "fs_forcealpha",
-      "shader": 50,
+      "shader": 130,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
       "fallback": 2,
-      "sha256": "ff42a263c64c952b6bab4da0a445584435ec5b0000d0071c2dbefa132f9c2cd1",
+      "sha256": "8cf06649ffddc0b8fcbd409b202c7305eb7d42e37f0b350d27f1211e13894b8d",
       "repeated_identical": true,
       "primary_instructions": 9,
       "bytes": 340,
@@ -2434,12 +5181,12 @@
     {
       "name": "plain_fill",
       "entry": "fs_fill",
-      "shader": 51,
+      "shader": 131,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
       "fallback": 3,
-      "sha256": "6cb869c80434aad367a7ca7e3ee7d2c74083c9162052dce4f9ed4cf1c7daaaf2",
+      "sha256": "bca86e5becf54821d4800eee01bbea8d2809cb7e8ef9fbf5b4ff1d0e9df8ee5c",
       "repeated_identical": true,
       "primary_instructions": 9,
       "bytes": 364,
@@ -2457,12 +5204,12 @@
     {
       "name": "plain_mono",
       "entry": "fs_mono",
-      "shader": 52,
+      "shader": 132,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
       "fallback": 6,
-      "sha256": "ce55d2f578b3924f85ee76ffa9910f11b28d3b2c6a58f0cf65f59825c7ed5ede",
+      "sha256": "86e6d218af2fa8d90a8d52d4ba654ff0836252097071a78d18cd57c5cf4b4995",
       "repeated_identical": true,
       "primary_instructions": 12,
       "bytes": 396,
@@ -2480,12 +5227,12 @@
     {
       "name": "plain_nega",
       "entry": "fs_nega",
-      "shader": 53,
+      "shader": 133,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
       "fallback": 7,
-      "sha256": "6f3d48b5853d9788c61a38beb0edd81aa6a9af4c3eefa76dd0db676b44661b7b",
+      "sha256": "950b069406c6b049a402bd8ea3b3874bfbd2ea1f398f2ff01d61fcaf7e4ba50b",
       "repeated_identical": true,
       "primary_instructions": 12,
       "bytes": 364,
@@ -2503,12 +5250,12 @@
     {
       "name": "plain_rule",
       "entry": "fs_rule",
-      "shader": 54,
+      "shader": 134,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
       "fallback": 9,
-      "sha256": "a155a9811a80d4784ee054c8d362ed1568025e2d113be83c13e9540379b91d55",
+      "sha256": "38fd7d46ef96bb31e8fca319d0f5e504be1dcbd4b2c4c67dff9dfbbf58e8c9fd",
       "repeated_identical": true,
       "primary_instructions": 29,
       "bytes": 816,
@@ -2538,12 +5285,12 @@
     {
       "name": "plain_sprite_mask",
       "entry": "fs_sprite_mask",
-      "shader": 55,
+      "shader": 135,
       "defines": [
         "KNIFE_PLAIN_IMAGE=1"
       ],
       "fallback": 16,
-      "sha256": "d63e27be89b203c3d282ed34ddf7b2ad10d9bce67895023d79aceee3974377b2",
+      "sha256": "52ed7ebcc9894d691e2668c0baa1f473662392097bda3ac7bc5103e9a538d5f3",
       "repeated_identical": true,
       "primary_instructions": 13,
       "bytes": 480,
@@ -2573,13 +5320,13 @@
     {
       "name": "text_0",
       "entry": "fs_text",
-      "shader": 56,
+      "shader": 136,
       "defines": [
         "KNIFE_TEXT_FILTER=0",
         "KNIFE_TEXT_BORDER=0"
       ],
       "fallback": 4,
-      "sha256": "50fc8a419bdf66ce082b4843b59a51641309c22bffb782e0ead09d6707d4283c",
+      "sha256": "7cf76d0b955b397b8df81f28d94c34fa0d23dd547999c7eb2848d4b993daca8b",
       "repeated_identical": true,
       "primary_instructions": 7,
       "bytes": 324,
@@ -2597,13 +5344,13 @@
     {
       "name": "text_1",
       "entry": "fs_text",
-      "shader": 57,
+      "shader": 137,
       "defines": [
         "KNIFE_TEXT_FILTER=0",
         "KNIFE_TEXT_BORDER=1"
       ],
       "fallback": 4,
-      "sha256": "6f4d1b06428e8a1ab4734ffb6b11780380e5bb4c58e8701483da3791ba72fbfc",
+      "sha256": "7e6152e8650f55ffc17bdf8d18c839f30cb5e800bd8771e943ee51a6552c1e78",
       "repeated_identical": true,
       "primary_instructions": 9,
       "bytes": 348,
@@ -2621,13 +5368,13 @@
     {
       "name": "text_2",
       "entry": "fs_text",
-      "shader": 58,
+      "shader": 138,
       "defines": [
         "KNIFE_TEXT_FILTER=1",
         "KNIFE_TEXT_BORDER=0"
       ],
       "fallback": 4,
-      "sha256": "16cef022dbb46dbce937b3d50bca0e28152a4823c50b50ef2430e8deea22ce7f",
+      "sha256": "3d5fdde895e8f63c3f05e277b863b5116514357baa6e23121f6635178228fba8",
       "repeated_identical": true,
       "primary_instructions": 47,
       "bytes": 828,
@@ -2645,13 +5392,13 @@
     {
       "name": "text_3",
       "entry": "fs_text",
-      "shader": 59,
+      "shader": 139,
       "defines": [
         "KNIFE_TEXT_FILTER=1",
         "KNIFE_TEXT_BORDER=1"
       ],
       "fallback": 4,
-      "sha256": "676ac0bfa7dd9fd9ef7c60b166518bf37debb800f00f58d54bf430060f9582ab",
+      "sha256": "35167b122dbf3653b49f1c9589f63da3f8d4c20374a3facf85968394b6bb4e71",
       "repeated_identical": true,
       "primary_instructions": 49,
       "bytes": 836,
@@ -2669,12 +5416,12 @@
     {
       "name": "blur_0",
       "entry": "fs_blur",
-      "shader": 60,
+      "shader": 140,
       "defines": [
         "KNIFE_BLUR_MODE=0"
       ],
       "fallback": 10,
-      "sha256": "b52f87546fcefd10958787f98a0df9000649c2e678bf6005e58f53c8fe746e94",
+      "sha256": "e8477a8526736c321af4f675b015f0b62d1a841d52986c045e1214a57bcac3af",
       "repeated_identical": true,
       "primary_instructions": 31,
       "bytes": 872,
@@ -2704,12 +5451,12 @@
     {
       "name": "blur_1",
       "entry": "fs_blur",
-      "shader": 61,
+      "shader": 141,
       "defines": [
         "KNIFE_BLUR_MODE=1"
       ],
       "fallback": 10,
-      "sha256": "ad6b57e8149ba3a86ec0866507969e723daede5ea565a25650b754de0edbdd3d",
+      "sha256": "b585a64ac050d6fd753b37d28817f9c7d6cc2d9f5cbf09873eeb167c2957d009",
       "repeated_identical": true,
       "primary_instructions": 38,
       "bytes": 920,
@@ -2739,12 +5486,12 @@
     {
       "name": "blur_2",
       "entry": "fs_blur",
-      "shader": 62,
+      "shader": 142,
       "defines": [
         "KNIFE_BLUR_MODE=2"
       ],
       "fallback": 10,
-      "sha256": "cb0f26e1888aba190a03fcc553d742d234aa2a7316e4d6232297f17c21cf04cd",
+      "sha256": "ffc1856a673a247aa8daacacdf743ec7418d351961a0b31407875c9f8da5da42",
       "repeated_identical": true,
       "primary_instructions": 37,
       "bytes": 912,
@@ -2774,12 +5521,12 @@
     {
       "name": "ps_1",
       "entry": "fs_ps",
-      "shader": 64,
+      "shader": 144,
       "defines": [
         "KNIFE_PS_OP=1"
       ],
       "fallback": 14,
-      "sha256": "b056cafe8580c447ba69de0e78e2ed2806c008b30581f28ef77d381314dcce33",
+      "sha256": "389a1b47e148bdd6d66494121a8b7dca88d2a3700aea96ac64d85d7290fe8469",
       "repeated_identical": true,
       "primary_instructions": 280,
       "bytes": 3284,
@@ -2833,13 +5580,13 @@
     {
       "name": "fetch_1",
       "entry": "fs_ps_fetch",
-      "shader": 88,
+      "shader": 168,
       "defines": [
         "KNIFE_PS_OP=1",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "56cbe37e8ab17f622312861023618db71f10fb2fbd06d12a26d7b2ed1a592e96",
+      "sha256": "707176a32cc4739f07d87265562e51f9fab9839eac9b0540154c096052fb9773",
       "repeated_identical": true,
       "primary_instructions": 234,
       "bytes": 2900,
@@ -2881,12 +5628,12 @@
     {
       "name": "ps_2",
       "entry": "fs_ps",
-      "shader": 65,
+      "shader": 145,
       "defines": [
         "KNIFE_PS_OP=2"
       ],
       "fallback": 14,
-      "sha256": "aa66a17141d3847d228743f0c80f4f4334a0f8e5946ecf3c4c76aa4c834950e0",
+      "sha256": "6734da303477e2ccd608b8d8563f0f20a8ee13a3192ff92c1bb99d84305e0436",
       "repeated_identical": true,
       "primary_instructions": 279,
       "bytes": 3276,
@@ -2940,13 +5687,13 @@
     {
       "name": "fetch_2",
       "entry": "fs_ps_fetch",
-      "shader": 89,
+      "shader": 169,
       "defines": [
         "KNIFE_PS_OP=2",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "8d1073c36d3621b0714abac7cf2a6962389da42cb9e62f3b65e18ad5885dacf9",
+      "sha256": "0da2f19b3eda50afb1b4145b10748f542e5ff4a38c80f57cd2f26d0be03bd5d5",
       "repeated_identical": true,
       "primary_instructions": 233,
       "bytes": 2892,
@@ -2988,12 +5735,12 @@
     {
       "name": "ps_3",
       "entry": "fs_ps",
-      "shader": 66,
+      "shader": 146,
       "defines": [
         "KNIFE_PS_OP=3"
       ],
       "fallback": 14,
-      "sha256": "6b8662a3f11397a69eb746f0d83ee82349b5b7b3e7e09ef91238c5957956725d",
+      "sha256": "8a4b32f961cc2b141b8abca750a9a741f81319f701d846514af5b6e6e8efd979",
       "repeated_identical": true,
       "primary_instructions": 279,
       "bytes": 3276,
@@ -3047,13 +5794,13 @@
     {
       "name": "fetch_3",
       "entry": "fs_ps_fetch",
-      "shader": 90,
+      "shader": 170,
       "defines": [
         "KNIFE_PS_OP=3",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "8a06068ff6c87233fe549565caeaa931aa16bc52e3e91ac8d6e5484f4a189371",
+      "sha256": "7799c66a6a6bd9b6370fe738a13226450be431df5f55ec5c7600018f0c8fc10b",
       "repeated_identical": true,
       "primary_instructions": 233,
       "bytes": 2892,
@@ -3095,12 +5842,12 @@
     {
       "name": "ps_4",
       "entry": "fs_ps",
-      "shader": 67,
+      "shader": 147,
       "defines": [
         "KNIFE_PS_OP=4"
       ],
       "fallback": 14,
-      "sha256": "fea801298d1700d03f228dc35cc9bba168fb2d50f6107f76ff3672d22cba13d6",
+      "sha256": "1564fe8f2d1f347629e6532f475767237ef5c46c0f70eb81927a9660a175dc1d",
       "repeated_identical": true,
       "primary_instructions": 281,
       "bytes": 3292,
@@ -3154,13 +5901,13 @@
     {
       "name": "fetch_4",
       "entry": "fs_ps_fetch",
-      "shader": 91,
+      "shader": 171,
       "defines": [
         "KNIFE_PS_OP=4",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "59cbc27ec3fe436466d0e49949c7e97e98bfbf75d587d918b942d42ac047d67c",
+      "sha256": "e94fbf3cb7d6ba00dec51ed5d74812fc80e5b7ada99135d42fd1450e52f8d0cd",
       "repeated_identical": true,
       "primary_instructions": 235,
       "bytes": 2908,
@@ -3202,12 +5949,12 @@
     {
       "name": "ps_5",
       "entry": "fs_ps",
-      "shader": 68,
+      "shader": 148,
       "defines": [
         "KNIFE_PS_OP=5"
       ],
       "fallback": 14,
-      "sha256": "79b0bdedbb20617781e5e2e7ed748bdf0c30f4fd1fb97be80cf99fadca19b927",
+      "sha256": "f0508f1de1eb1f15ac4f30a0bde73e50b7f1b1629bc025e807bb6880ca6d9760",
       "repeated_identical": true,
       "primary_instructions": 289,
       "bytes": 3356,
@@ -3261,13 +6008,13 @@
     {
       "name": "fetch_5",
       "entry": "fs_ps_fetch",
-      "shader": 92,
+      "shader": 172,
       "defines": [
         "KNIFE_PS_OP=5",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "68cf9f6b66dff0651b539831d653b5785f507eb585af11c4d2345f26a36d4831",
+      "sha256": "0204bfaf9e8ee7a981ae064e23834fb55f1650b7bbf9b804a6ac23791df45fd3",
       "repeated_identical": true,
       "primary_instructions": 243,
       "bytes": 2972,
@@ -3309,12 +6056,12 @@
     {
       "name": "ps_6",
       "entry": "fs_ps",
-      "shader": 69,
+      "shader": 149,
       "defines": [
         "KNIFE_PS_OP=6"
       ],
       "fallback": 14,
-      "sha256": "87e2638ca15a99cdd5f68c072f174bd33aeca0918918c85bea68344d509c9b4b",
+      "sha256": "c8f5555d9446440be0bd54fe4a7a1d81f86c65a36b1f61a41b793480bd9dda72",
       "repeated_identical": true,
       "primary_instructions": 289,
       "bytes": 3380,
@@ -3368,13 +6115,13 @@
     {
       "name": "fetch_6",
       "entry": "fs_ps_fetch",
-      "shader": 93,
+      "shader": 173,
       "defines": [
         "KNIFE_PS_OP=6",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "973d1b1f4e45a6699069c9c72e498babb4e198b2c2bb624d21217144edd122e5",
+      "sha256": "c109cff52c8e6fe833379af5f5b1e7c5b813c2bde3d5c093adb934bf14ac78a2",
       "repeated_identical": true,
       "primary_instructions": 251,
       "bytes": 3060,
@@ -3416,12 +6163,12 @@
     {
       "name": "ps_7",
       "entry": "fs_ps",
-      "shader": 70,
+      "shader": 150,
       "defines": [
         "KNIFE_PS_OP=7"
       ],
       "fallback": 14,
-      "sha256": "0bf2a29b40acb8258921b2634c850cdec2e191d1c6951a42b3314f1ba24f146d",
+      "sha256": "711c8f9f7ec2a8c37432d34b672eb8544344fd62baafc33a64fe98cf0c2f752d",
       "repeated_identical": true,
       "primary_instructions": 286,
       "bytes": 3332,
@@ -3475,13 +6222,13 @@
     {
       "name": "fetch_7",
       "entry": "fs_ps_fetch",
-      "shader": 94,
+      "shader": 174,
       "defines": [
         "KNIFE_PS_OP=7",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "ef40dc8cc64bd9a3eb0b3293bdf76b8e8cb0961baf5108a025591017ecb6714d",
+      "sha256": "231278d984e393738c1ebd1aadccabd3c1379aa23f7a06869312b9580e8e4583",
       "repeated_identical": true,
       "primary_instructions": 240,
       "bytes": 2948,
@@ -3523,12 +6270,12 @@
     {
       "name": "ps_8",
       "entry": "fs_ps",
-      "shader": 71,
+      "shader": 151,
       "defines": [
         "KNIFE_PS_OP=8"
       ],
       "fallback": 14,
-      "sha256": "62ecbd157cff4e49ef8a00fe785f3cceddda4761ec125156a75fb21bc23a2d85",
+      "sha256": "26112cc0bac984a6c6bc52084c2cc76021d22e78c12715b1d003620290e49b67",
       "repeated_identical": true,
       "primary_instructions": 279,
       "bytes": 3276,
@@ -3582,13 +6329,13 @@
     {
       "name": "fetch_8",
       "entry": "fs_ps_fetch",
-      "shader": 95,
+      "shader": 175,
       "defines": [
         "KNIFE_PS_OP=8",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "b172c81040a7be7d093632dbe2bc94766b04453b48fefa98266fb04ddad5b06e",
+      "sha256": "c1265605b59a4dd86b2a7b01ac4f5ff45ad4cbe2994976fc0f099e5e0d8f05f4",
       "repeated_identical": true,
       "primary_instructions": 233,
       "bytes": 2892,
@@ -3630,12 +6377,12 @@
     {
       "name": "ps_9",
       "entry": "fs_ps",
-      "shader": 72,
+      "shader": 152,
       "defines": [
         "KNIFE_PS_OP=9"
       ],
       "fallback": 14,
-      "sha256": "e1613458fe116e6b0f7d0e69ac64cd1bf8c5ed701230cd02946b4bc976477130",
+      "sha256": "4a9fbedfd91e66f79def0e58170cbb138b207482fdfbd91fc146a63e0688aeac",
       "repeated_identical": true,
       "primary_instructions": 277,
       "bytes": 3260,
@@ -3689,13 +6436,13 @@
     {
       "name": "fetch_9",
       "entry": "fs_ps_fetch",
-      "shader": 96,
+      "shader": 176,
       "defines": [
         "KNIFE_PS_OP=9",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "d6b373a81ebdd1c937de245d558bfb06fbcc028933596da603a13b5846995899",
+      "sha256": "1df07ae9ca8ad8528dc74b8aa84f0929429b31cbbaa9c48c735de723a3e8503d",
       "repeated_identical": true,
       "primary_instructions": 231,
       "bytes": 2876,
@@ -3737,12 +6484,12 @@
     {
       "name": "ps_10",
       "entry": "fs_ps",
-      "shader": 73,
+      "shader": 153,
       "defines": [
         "KNIFE_PS_OP=10"
       ],
       "fallback": 14,
-      "sha256": "9921f4b35a6064df03609977e06ffcb3d133e6ba9f018349bba06bc430f3e684",
+      "sha256": "d44d69cba9c9f8a7826a585a9e625d4f0ee30d79376920a6b81489d6e70d2a2b",
       "repeated_identical": true,
       "primary_instructions": 280,
       "bytes": 3284,
@@ -3796,13 +6543,13 @@
     {
       "name": "fetch_10",
       "entry": "fs_ps_fetch",
-      "shader": 97,
+      "shader": 177,
       "defines": [
         "KNIFE_PS_OP=10",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "b11382c1ce60d0b50ea171153102f9747ec70e6b1efcc8b06e7697b23234c0d9",
+      "sha256": "90d3505d6cf005ab9233b420e74cd35df1755c96c07ef527d0b403a917dc2e6e",
       "repeated_identical": true,
       "primary_instructions": 234,
       "bytes": 2900,
@@ -3844,12 +6591,12 @@
     {
       "name": "ps_11",
       "entry": "fs_ps",
-      "shader": 74,
+      "shader": 154,
       "defines": [
         "KNIFE_PS_OP=11"
       ],
       "fallback": 14,
-      "sha256": "4b7753dae89c87617f89840e805abfb290eaf0c87f0da40237923dd006b6f244",
+      "sha256": "124ee995c97886e0bb99cbb2fb4531abdcc05d74651427d01fb545eadadce804",
       "repeated_identical": true,
       "primary_instructions": 295,
       "bytes": 3404,
@@ -3903,13 +6650,13 @@
     {
       "name": "fetch_11",
       "entry": "fs_ps_fetch",
-      "shader": 98,
+      "shader": 178,
       "defines": [
         "KNIFE_PS_OP=11",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "069051e59a61307479e1c26f999773f1f29a303bb44b116a18c497dc04ae4709",
+      "sha256": "7fc3a625b32711f9e85eecc19170810d4e0c7c478a2e6e726217e1723bf854eb",
       "repeated_identical": true,
       "primary_instructions": 249,
       "bytes": 3020,
@@ -3951,12 +6698,12 @@
     {
       "name": "ps_12",
       "entry": "fs_ps",
-      "shader": 75,
+      "shader": 155,
       "defines": [
         "KNIFE_PS_OP=12"
       ],
       "fallback": 14,
-      "sha256": "ba4d5a01d04b40232129e421e8965573ce2610c4951c90430559f121b886aac2",
+      "sha256": "d74621b694b8e9eb3c751c5a6a48041a304dac0baddf2e966c8c756efd035399",
       "repeated_identical": true,
       "primary_instructions": 297,
       "bytes": 3420,
@@ -4010,13 +6757,13 @@
     {
       "name": "fetch_12",
       "entry": "fs_ps_fetch",
-      "shader": 99,
+      "shader": 179,
       "defines": [
         "KNIFE_PS_OP=12",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "d36d6584312f3f40e563810d8cdd3a30a63d08bb16cfbc9c5c5757b9c024394b",
+      "sha256": "4ab0897f50c4d07549e94e7e6c0de312aa773e3918610d535479463c91362862",
       "repeated_identical": true,
       "primary_instructions": 251,
       "bytes": 3036,
@@ -4058,12 +6805,12 @@
     {
       "name": "ps_13",
       "entry": "fs_ps",
-      "shader": 76,
+      "shader": 156,
       "defines": [
         "KNIFE_PS_OP=13"
       ],
       "fallback": 14,
-      "sha256": "b80771a3b4c262194487c8c1085d448513b0677dac694ae78ac8a861f7e8d18f",
+      "sha256": "29fa4ff595b2cf2f4c11467d80c031d414484d9ca8e5c43bbd319a8afe0b9b04",
       "repeated_identical": true,
       "primary_instructions": 293,
       "bytes": 3388,
@@ -4117,13 +6864,13 @@
     {
       "name": "fetch_13",
       "entry": "fs_ps_fetch",
-      "shader": 100,
+      "shader": 180,
       "defines": [
         "KNIFE_PS_OP=13",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "1c12e2b08960731710aa056b86a2b76939f0ce8b8f4126590db62b11f96a1cdc",
+      "sha256": "df82bfd7dd82f65a47224b65cd011652f01dccb20ea63659418fdb25af75f109",
       "repeated_identical": true,
       "primary_instructions": 247,
       "bytes": 3004,
@@ -4165,12 +6912,12 @@
     {
       "name": "ps_14",
       "entry": "fs_ps",
-      "shader": 77,
+      "shader": 157,
       "defines": [
         "KNIFE_PS_OP=14"
       ],
       "fallback": 14,
-      "sha256": "c2b3eca51eab523eb254f940e0c897333d23ddd4d15ba9a32fc964148826aabe",
+      "sha256": "b6588b7249409701de4c4f974f3aa37a49d2d4ccb82727b0f49432f0362825d2",
       "repeated_identical": true,
       "primary_instructions": 297,
       "bytes": 3420,
@@ -4224,13 +6971,13 @@
     {
       "name": "fetch_14",
       "entry": "fs_ps_fetch",
-      "shader": 101,
+      "shader": 181,
       "defines": [
         "KNIFE_PS_OP=14",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "98c5ed39e07a5d0d75e9010a2c35e2c7bff57f2f3981af2e0b0a9ae4add1e510",
+      "sha256": "d0cff3c7a15ec7263522aa43e276a5364fb95df2b257948cde90a56452a6e5f9",
       "repeated_identical": true,
       "primary_instructions": 251,
       "bytes": 3036,
@@ -4272,12 +7019,12 @@
     {
       "name": "ps_15",
       "entry": "fs_ps",
-      "shader": 78,
+      "shader": 158,
       "defines": [
         "KNIFE_PS_OP=15"
       ],
       "fallback": 14,
-      "sha256": "7656f81b57faa120819660fa796cfa2d36684c6d63169e8b394efd328e245efb",
+      "sha256": "acc017163d6522de76674e606e7b762746f2b7a35dc4ccd571d4fc92867ef1f5",
       "repeated_identical": true,
       "primary_instructions": 279,
       "bytes": 3276,
@@ -4331,13 +7078,13 @@
     {
       "name": "fetch_15",
       "entry": "fs_ps_fetch",
-      "shader": 102,
+      "shader": 182,
       "defines": [
         "KNIFE_PS_OP=15",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "b7f8f45ec182f3fdff12edabecf5ab0930e5ca2ea0039d12127aed1def096b0a",
+      "sha256": "c6025d7847f11a0f6d8a61c8cb87bbd69e8d7b3864c1a44c128d35da6399e12e",
       "repeated_identical": true,
       "primary_instructions": 233,
       "bytes": 2892,
@@ -4379,12 +7126,12 @@
     {
       "name": "ps_16",
       "entry": "fs_ps",
-      "shader": 79,
+      "shader": 159,
       "defines": [
         "KNIFE_PS_OP=16"
       ],
       "fallback": 14,
-      "sha256": "c8a73232da65773091e1382de36027c76d4fab2cac3b68a987fa06e3f5db848b",
+      "sha256": "383a058e5d5e5e8658d4a01982d98496d28b676403658ae264009faaeea9586e",
       "repeated_identical": true,
       "primary_instructions": 231,
       "bytes": 2868,
@@ -4438,13 +7185,13 @@
     {
       "name": "fetch_16",
       "entry": "fs_ps_fetch",
-      "shader": 103,
+      "shader": 183,
       "defines": [
         "KNIFE_PS_OP=16",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "210963a986474d090f2575aed11e8f32902dc7b6c3d68b0d7f67cbabea0d56c3",
+      "sha256": "289420fb7586e058f485056202e4a11a2ffa11da295648a237308a2f1b073fc0",
       "repeated_identical": true,
       "primary_instructions": 192,
       "bytes": 2548,
@@ -4486,12 +7233,12 @@
     {
       "name": "ps_17",
       "entry": "fs_ps",
-      "shader": 80,
+      "shader": 160,
       "defines": [
         "KNIFE_PS_OP=17"
       ],
       "fallback": 14,
-      "sha256": "badb853078f9d694682b0a47bc5e19e9182140faad1d52e9cd2b8804c577eacf",
+      "sha256": "fd5a35357a3e47bb4d68db66deb232e0c1507030ac2e3c1fcb41f657ce0a1126",
       "repeated_identical": true,
       "primary_instructions": 232,
       "bytes": 2876,
@@ -4545,13 +7292,13 @@
     {
       "name": "fetch_17",
       "entry": "fs_ps_fetch",
-      "shader": 104,
+      "shader": 184,
       "defines": [
         "KNIFE_PS_OP=17",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "b165180df99be75ad5133eb0c87c225663791724fec09b10bace9cda36ab0e3d",
+      "sha256": "284dc2f96ffc9b37d4555f7ec03c95ffaf91d361866e258d04ac405d5923fd59",
       "repeated_identical": true,
       "primary_instructions": 193,
       "bytes": 2556,
@@ -4593,12 +7340,12 @@
     {
       "name": "ps_18",
       "entry": "fs_ps",
-      "shader": 81,
+      "shader": 161,
       "defines": [
         "KNIFE_PS_OP=18"
       ],
       "fallback": 14,
-      "sha256": "f1d6976451255fe3a4b68b68c6627d689737ff8609b008735aa780b9757db6c2",
+      "sha256": "a6b2e66fd138333ef70a990bbbeb0392403f246883266de9b3c5a7a0d1ab5c31",
       "repeated_identical": true,
       "primary_instructions": 158,
       "bytes": 2080,
@@ -4634,13 +7381,13 @@
     {
       "name": "fetch_18",
       "entry": "fs_ps_fetch",
-      "shader": 105,
+      "shader": 185,
       "defines": [
         "KNIFE_PS_OP=18",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "529c57ea39d02743dea0194f065be853b1b1f4f4aaf2aa06ae9ff36ad579fad1",
+      "sha256": "de56f454e52c0422f33a31dde5ed9f321cc5c6a21d4cf1b78ab3624a443f1625",
       "repeated_identical": true,
       "primary_instructions": 163,
       "bytes": 2120,
@@ -4676,12 +7423,12 @@
     {
       "name": "ps_19",
       "entry": "fs_ps",
-      "shader": 82,
+      "shader": 162,
       "defines": [
         "KNIFE_PS_OP=19"
       ],
       "fallback": 14,
-      "sha256": "a45c46813ad7f4a9ba6122a6f970f6ae4eabe611a50b8057311f219b9289b41d",
+      "sha256": "cc8cef4d46b3bf76e1e5dc09fb92d7fb1de8fbc14b6411f916ba6f594c13992b",
       "repeated_identical": true,
       "primary_instructions": 279,
       "bytes": 3276,
@@ -4735,13 +7482,13 @@
     {
       "name": "fetch_19",
       "entry": "fs_ps_fetch",
-      "shader": 106,
+      "shader": 186,
       "defines": [
         "KNIFE_PS_OP=19",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "ebfd2d566ce1a4919661544f0f1baea4a1df69a7eadffc902c1f6cf2d6b12f7d",
+      "sha256": "e4b82f1756c79e7ea82c73f398de9e2148abec7d1adfcecae53efb6099cb484c",
       "repeated_identical": true,
       "primary_instructions": 233,
       "bytes": 2892,
@@ -4783,12 +7530,12 @@
     {
       "name": "ps_20",
       "entry": "fs_ps",
-      "shader": 83,
+      "shader": 163,
       "defines": [
         "KNIFE_PS_OP=20"
       ],
       "fallback": 14,
-      "sha256": "8c26b0a38b80314abea317390c4062250fab6e1b94e52be7a592a41aa3b12963",
+      "sha256": "bb00761b6453929ad1fbda7d6b274e2389fafc567b41d0b44f02d64193d54ad0",
       "repeated_identical": true,
       "primary_instructions": 279,
       "bytes": 3276,
@@ -4842,13 +7589,13 @@
     {
       "name": "fetch_20",
       "entry": "fs_ps_fetch",
-      "shader": 107,
+      "shader": 187,
       "defines": [
         "KNIFE_PS_OP=20",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "abb3a4a1d156198ae25f34c681d5b5f4eb49aeea9a42586238b10bea920b4da3",
+      "sha256": "b2ac658d19bc74edea5800cb2271ae780e21c2df5de57846af250586457785e2",
       "repeated_identical": true,
       "primary_instructions": 233,
       "bytes": 2892,
@@ -4890,12 +7637,12 @@
     {
       "name": "ps_21",
       "entry": "fs_ps",
-      "shader": 84,
+      "shader": 164,
       "defines": [
         "KNIFE_PS_OP=21"
       ],
       "fallback": 14,
-      "sha256": "09cfe008aa5e69ad2af5d5f941f1216089485414335ce464f1b8dc17a71aa920",
+      "sha256": "80267882cc1ee349b4781b11b893c7de8694bcea66f2f5542b4de2f6df88ae5c",
       "repeated_identical": true,
       "primary_instructions": 235,
       "bytes": 2884,
@@ -4949,13 +7696,13 @@
     {
       "name": "fetch_21",
       "entry": "fs_ps_fetch",
-      "shader": 108,
+      "shader": 188,
       "defines": [
         "KNIFE_PS_OP=21",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "5a9cecdbe461ef9b8f05e7293b17be859e6c501caec54bb50667fcb426870e74",
+      "sha256": "f3b4786bf69e2119318be4f2cc5805bb76644201fd356af9353cb947755d882b",
       "repeated_identical": true,
       "primary_instructions": 201,
       "bytes": 2604,
@@ -4997,12 +7744,12 @@
     {
       "name": "ps_22",
       "entry": "fs_ps",
-      "shader": 85,
+      "shader": 165,
       "defines": [
         "KNIFE_PS_OP=22"
       ],
       "fallback": 14,
-      "sha256": "2293ffdbffd9899ac88ad59176b7047d74abcfbde20ec6559d1d92f850f788bd",
+      "sha256": "cba212dc1cd289c6679666b2bc2cad8efa8d20dc2f602de2a2619a85aa2f0c9f",
       "repeated_identical": true,
       "primary_instructions": 234,
       "bytes": 2892,
@@ -5056,13 +7803,13 @@
     {
       "name": "fetch_22",
       "entry": "fs_ps_fetch",
-      "shader": 109,
+      "shader": 189,
       "defines": [
         "KNIFE_PS_OP=22",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "382258218e1ec0768eb28bc533e75597e08f8fb09c07ea4b6d9b74c161a66af5",
+      "sha256": "5a7968dd3c30ece52629c536d83f5c896c913c6c2ee5ac25ddc7928d58fa9a67",
       "repeated_identical": true,
       "primary_instructions": 195,
       "bytes": 2572,
@@ -5104,12 +7851,12 @@
     {
       "name": "ps_23",
       "entry": "fs_ps",
-      "shader": 86,
+      "shader": 166,
       "defines": [
         "KNIFE_PS_OP=23"
       ],
       "fallback": 14,
-      "sha256": "6e57a751ad9add8878b604da13743347fb604d6a5ba1934c004605a2dcc1831c",
+      "sha256": "4c9fa64ebe5f7184c3459fd80ad7643a7a8b9cf04fc219e737a8d1bd68f68513",
       "repeated_identical": true,
       "primary_instructions": 280,
       "bytes": 3284,
@@ -5163,13 +7910,13 @@
     {
       "name": "fetch_23",
       "entry": "fs_ps_fetch",
-      "shader": 110,
+      "shader": 190,
       "defines": [
         "KNIFE_PS_OP=23",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "cc1cb4a447fde75aea62a2d265c2f527f93d32e76b39bd711e476cdb96322b69",
+      "sha256": "f472e763b8f6c6a5dbc37d5718cb11fe314e2edb30e087cf700dc7cf08b2b557",
       "repeated_identical": true,
       "primary_instructions": 234,
       "bytes": 2900,
@@ -5211,12 +7958,12 @@
     {
       "name": "ps_24",
       "entry": "fs_ps",
-      "shader": 87,
+      "shader": 167,
       "defines": [
         "KNIFE_PS_OP=24"
       ],
       "fallback": 14,
-      "sha256": "83e5503fc5b233ec7b769cd736f0551c84478c377e25172f3bab8e1f27f0ab20",
+      "sha256": "35902f32ce8e9b41c99bd60ccb1912cf02a2588afe193cc25f6b7fc75afacce4",
       "repeated_identical": true,
       "primary_instructions": 276,
       "bytes": 3252,
@@ -5270,13 +8017,13 @@
     {
       "name": "fetch_24",
       "entry": "fs_ps_fetch",
-      "shader": 111,
+      "shader": 191,
       "defines": [
         "KNIFE_PS_OP=24",
         "KNIFE_RUNTIME_NATIVE_FETCH=1"
       ],
       "fallback": 17,
-      "sha256": "3a7d60cea310f85ac6d9d820141571f6140535a20c5958458515b6800de4a877",
+      "sha256": "d4a71b907886beec10dd8f372ed4179160c5da1ff04c693dd947753292ed350a",
       "repeated_identical": true,
       "primary_instructions": 230,
       "bytes": 2868,
@@ -5368,7 +8115,7 @@
       ]
     }
   ],
-  "total_gxp_bytes": 208696,
+  "total_gxp_bytes": 309264,
   "hardware_verified": false,
   "pixel_equivalence_verified": false,
   "note": "Instruction counts are static program size, not GPU timing; drivers still validate and patch GXP."

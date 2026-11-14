@@ -11,11 +11,94 @@ mod group_batch;
 mod text_cache;
 #[path = "../../knife/src/game/ui_pass_cache.rs"]
 mod ui_pass_cache;
+#[path = "../../knife/src/game/producer_reuse.rs"]
+mod producer_reuse;
 
 /// Bytes one scene target occupies after the 256 KiB CDRAM granule, in either variant.
 fn scene_bytes() -> usize {
     let pixels = RENDER_W as usize * RENDER_H as usize * 4;
     pixels.div_ceil(256 * 1024) * (256 * 1024)
+}
+
+#[test]
+fn plain_material_specializations_route_add_dodge_and_overlay_sources() {
+    let _options = OptimizationScope::set(
+        knife_perf::optimizations::PS_FETCH | knife_perf::optimizations::PS_PLAIN_MATERIAL);
+    let (mut r, control) = setup();
+    let target = r.create_target(8, 8, "plain material target");
+    for (shade, op, expected) in [
+        (Shade::Sprite, PsOp::Add, EffectShader::PsFetch1),
+        (Shade::Fill, PsOp::Add, EffectShader::PsFetch1),
+        (Shade::NoAlpha, PsOp::Add, EffectShader::PsFetch1),
+        (Shade::Sprite, PsOp::Dodge, EffectShader::PsFetch6),
+        (Shade::Fill, PsOp::Dodge, EffectShader::PsFetch6),
+        (Shade::NoAlpha, PsOp::Dodge, EffectShader::PsFetch6),
+        (Shade::Fill, PsOp::Overlay, EffectShader::PsFetch13),
+        (Shade::NoAlpha, PsOp::Overlay, EffectShader::PsFetch13),
+    ] {
+        let mut q = Quad { shade, blend: Blend::Ps(op),
+            ..Quad::rect(r.white.clone(), [0., 0., 8., 8.], [0.6, 0.7, 0.8, 0.5]) };
+        q.clip = Some([[1., 1.], [7., 1.], [7., 7.], [1., 7.]]);
+        assert!(plain_material_ps_source(&q));
+        control.borrow_mut().shader_capabilities = (1u64 << 17) | (1u64 << 21)
+            | (1u64 << expected as u32);
+        control.borrow_mut().events.clear();
+        let mut enc = r.encoder();
+        r.try_draw(&mut enc, &target, None, &[q]).unwrap();
+        r.try_present(enc, &target).unwrap();
+        let trace = control.borrow();
+        let draw = trace.events.iter().find_map(|event| match event {
+            Event::Draw { shader, .. } => Some(*shader), _ => None,
+        }).unwrap();
+        assert_eq!(draw, expected);
+        assert!(!trace.events.iter().any(|event| matches!(event, Event::Copy { .. })));
+    }
+}
+
+#[test]
+fn plain_material_specializations_fallback_to_generic_then_snapshot() {
+    let _options = OptimizationScope::set(
+        knife_perf::optimizations::PS_FETCH | knife_perf::optimizations::PS_PLAIN_MATERIAL);
+    let (mut r, control) = setup();
+    let target = r.create_target(4, 4, "plain material fallback");
+    let q = Quad { blend: Blend::Ps(PsOp::Add),
+        ..Quad::rect(r.white.clone(), [0., 0., 4., 4.], [1.; 4]) };
+    for (capabilities, expected, snapshot) in [
+        (1u64 << 17, EffectShader::PsFetch, false),
+        (0, EffectShader::Ps, true),
+    ] {
+        control.borrow_mut().shader_capabilities = capabilities;
+        control.borrow_mut().events.clear();
+        let mut enc = r.encoder();
+        r.try_draw(&mut enc, &target, None, &[q.clone()]).unwrap();
+        r.try_present(enc, &target).unwrap();
+        let trace = control.borrow();
+        assert!(trace.events.iter().any(|event| matches!(event,
+            Event::Draw { shader, .. } if *shader == expected)));
+        assert_eq!(trace.events.iter().filter(|event| matches!(event, Event::Copy { .. })).count(),
+            usize::from(snapshot));
+    }
+}
+
+#[test]
+fn plain_material_requires_zero_effect_inputs_but_allows_geometry_clip() {
+    let (r, _) = setup();
+    let original = Quad::rect(r.white.clone(), [0., 0., 1., 1.], [1.; 4]);
+    assert!(plain_material_ps_source(&original));
+    let mut clipped = original.clone();
+    clipped.clip = Some([[0., 0.], [1., 0.], [1., 1.], [0., 1.]]);
+    assert!(plain_material_ps_source(&clipped));
+    for shade in [Shade::Text, Shade::RimText, Shade::Mono, Shade::Nega] {
+        let mut q = original.clone(); q.shade = shade;
+        assert!(!plain_material_ps_source(&q));
+    }
+    let mut q = original.clone(); q.masked = true; assert!(!plain_material_ps_source(&q));
+    let mut q = original.clone(); q.rule = Some(RuleMask::new(r.white.clone(), 0.5));
+    assert!(!plain_material_ps_source(&q));
+    let mut q = original.clone(); q.haze[0][0] = 0.1; assert!(!plain_material_ps_source(&q));
+    let mut q = original; q.soft = Some(SoftClip { inner: [0.; 4], pivot: [0.; 2],
+        rot: 0., radius: 1., row: 0, texels: 4, fill: 0. });
+    assert!(!plain_material_ps_source(&q));
 }
 
 fn setup() -> (Renderer, Control) {
@@ -83,6 +166,7 @@ mod tsukihime_pack {
     pub struct Atlas {
         pub index: usize, pub entry: &'static str, pub offset: u64,
         pub stored_sectors: u16, pub unpacked_sectors: u16, pub decoded_bytes: usize,
+        pub direct: bool,
         pub members: &'static [Member],
     }
     include!("../../knife/data/vita_atlas_index_tsukihime_540p.rs");
@@ -147,6 +231,28 @@ fn overscan_gxt_upload_preserves_layout_and_existing_pixel_budget() {
     assert!(r.defer_altered_shared([1024, 512], [1024, 512], 16, "too-wide-png",
         Rc::new(|| unreachable!()), Rc::new(|_| unreachable!())).is_err(),
         "PNG/JPEG decoder dimensions must keep their original bounds");
+}
+
+#[test]
+fn overscan_gxt_keeps_logical_layout_and_the_existing_pixel_budget() {
+    let (mut r, control) = setup();
+    let canvas = r.create_target(1920, 1080, "overscan-canvas");
+    for physical in [[1314, 788], [860, 1204], [1502, 688]] {
+        let bytes = gxt_fixture(physical, 0x8700_0000);
+        let tex = defer_test_gxt(&r, &bytes, {
+            let copy = bytes.clone(); Rc::new(move || Ok(copy.clone()))
+        }).expect("pan/zoom art within the existing decoded pixel budget");
+        assert_eq!([tex.width, tex.height], [u32::from(physical[0]) * 2, u32::from(physical[1]) * 2]);
+        assert_eq!(tex.physical_size(), physical.map(u32::from));
+        submit_deferred(&mut r, &canvas, &[tex]).unwrap();
+    }
+    let events = &control.borrow().events;
+    assert_eq!(events.iter().filter(|e| matches!(e, Event::CreateCompressed { .. })).count(), 3);
+    assert!(!events.iter().any(|e| matches!(e, Event::Draw { shader: EffectShader::Alter, .. })),
+        "native encoded art uploads compressed blocks without an Alter target");
+    let excessive = gxt_fixture([1440, 1080], 0x8500_0000);
+    assert!(defer_test_gxt(&r, &excessive, Rc::new(|| unreachable!())).is_err(),
+        "changing the aspect boundary must not increase the decoded pixel budget");
 }
 
 #[test]
@@ -571,6 +677,378 @@ fn frame_admission_reclaims_idle_cg_without_redecoding_or_submitting_partial_gam
 }
 
 #[test]
+fn required_capture_recovers_from_actual_failure_despite_reported_free_memory() {
+    for composite in [false, true] {
+        let (r, control) = setup();
+        let mut optional = Some(r.create_scene_target(CANVAS_W, CANVAS_H, "optional spare"));
+        let idle_id = optional.as_ref().unwrap().tex.native.resident_id().unwrap().0;
+        assert!(r.vita_cache_headroom().unwrap() > scene_bytes());
+        control.borrow_mut().fail_texture_allocations = 2;
+        control.borrow_mut().events.clear();
+        let before = control.borrow().texture_allocation_attempts;
+        let mut callbacks = 0;
+        let reclaim = || { callbacks += 1; drop(optional.take()); scene_bytes() };
+        let target = if composite {
+            r.try_create_composite_target_reclaim(CANVAS_W, CANVAS_H, "screen capture", reclaim)
+        } else { r.try_create_scene_target_reclaim(CANVAS_W, CANVAS_H, "old frame", reclaim) }.unwrap();
+        assert_eq!(target.tex.physical_size(), [RENDER_W, RENDER_H]);
+        assert_eq!(callbacks, 1);
+        let trace = control.borrow();
+        assert_eq!(trace.texture_allocation_attempts - before, 3);
+        assert_eq!(trace.pressure_waits, 2);
+        assert!(matches!(trace.events[0], Event::Destroy(id) if id == idle_id));
+        assert!(matches!(trace.events[1], Event::Create { target: true, .. }));
+    }
+}
+
+#[test]
+fn required_scene_targets_can_reclaim_optional_memory_when_admission_itself_fails() {
+    // Full captures and the half/quarter logical defocus pair have different
+    // physical allocation charges but use the same pressure recovery.
+    for (logical, label) in [([CANVAS_W, CANVAS_H], "old frame"),
+        ([CANVAS_W / 2, CANVAS_H / 2], "filter defocus"),
+        ([CANVAS_W / 4, CANVAS_H / 4], "backbuffer defocus")] {
+        let (r, control) = setup();
+        let mut optional = Some(r.create_scene_target(CANVAS_W, CANVAS_H, "optional spare"));
+        let headroom = r.vita_cache_headroom().unwrap();
+        control.borrow_mut().external_cdram_bytes = headroom;
+        let before = control.borrow().texture_allocation_attempts;
+        let mut callbacks = 0;
+        let target = r.try_create_scene_target_reclaim(logical[0], logical[1], label, || {
+            callbacks += 1; drop(optional.take()); scene_bytes()
+        }).unwrap();
+        assert_eq!(target.tex.physical_size(), scene_size(logical[0], logical[1]));
+        assert_eq!(callbacks, 1);
+        assert_eq!(control.borrow().texture_allocation_attempts - before, 1);
+        assert_eq!(r.vita_cache_headroom().unwrap(), scene_bytes() - r.vita_target_allocation_bytes(&target).unwrap());
+    }
+}
+
+#[test]
+fn required_capture_persistent_failure_has_one_cache_cleanup_and_a_bounded_exit() {
+    for releases_memory in [false, true] {
+        let (mut r, control) = setup();
+        let retained = r.create_scene_target(CANVAS_W, CANVAS_H, "complete canvas");
+        let mut optional = Some(r.create_scene_target(CANVAS_W, CANVAS_H, "optional spare"));
+        control.borrow_mut().events.clear();
+        control.borrow_mut().fail_texture_allocations = usize::MAX;
+        let before = control.borrow().texture_allocation_attempts;
+        let mut callbacks = 0;
+        let error = r.try_create_scene_target_reclaim(CANVAS_W, CANVAS_H, "old frame", || {
+            callbacks += 1;
+            if releases_memory { drop(optional.take()); scene_bytes() } else { 0 }
+        }).err().unwrap();
+        assert!(error.downcast_ref::<FramePreparationError>().is_some());
+        assert_eq!(callbacks, 1);
+        assert_eq!(control.borrow().texture_allocation_attempts - before, if releases_memory { 4 } else { 2 });
+        assert!(!control.borrow().events.iter().any(|e|
+            matches!(e, Event::Begin { .. } | Event::Copy { .. } | Event::Present(_))));
+        r.try_present(r.encoder(), &retained).unwrap();
+        assert!(matches!(control.borrow().events.last(), Some(Event::Present(_))));
+    }
+}
+
+#[test]
+fn required_capture_does_not_retry_or_clear_caches_for_non_memory_driver_errors() {
+    let (r, control) = setup();
+    let _retained = r.create_scene_target(CANVAS_W, CANVAS_H, "complete canvas");
+    control.borrow_mut().render_target_limit = Some(r.device.gxm.borrow().live_render_targets());
+    let before = control.borrow().texture_allocation_attempts;
+    let error = r.try_create_scene_target_reclaim(CANVAS_W, CANVAS_H, "old frame", || {
+        panic!("a non-memory driver error must not clear caches")
+    }).err().unwrap();
+    assert!(error.downcast_ref::<FramePreparationError>().is_some());
+    assert!(error.downcast_ref::<TextureMemoryPressure>().is_none());
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 1);
+    assert_eq!(control.borrow().pressure_waits, 0);
+}
+
+#[test]
+fn required_capture_recovery_stops_when_optional_retirement_fails() {
+    let (r, control) = setup();
+    let mut optional = Some(r.create_scene_target(CANVAS_W, CANVAS_H, "optional spare"));
+    control.borrow_mut().fail_texture_allocations = 2;
+    let before = control.borrow().texture_allocation_attempts;
+    let error = r.try_create_scene_target_reclaim(CANVAS_W, CANVAS_H, "old frame", || {
+        control.borrow_mut().fail_next_retirement = true;
+        drop(optional.take()); scene_bytes()
+    }).err().unwrap();
+    assert!(format!("{error:#}").contains("retirement failed"));
+    assert!(error.downcast_ref::<FramePreparationError>().is_some());
+    assert!(error.downcast_ref::<TextureMemoryPressure>().is_none());
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 2,
+        "uncertain native retirement must not be followed by another allocation");
+}
+
+#[test]
+fn repeated_ring_capture_and_release_returns_to_the_same_native_memory_baseline() {
+    let mask = knife_perf::optimizations::mask();
+    knife_perf::optimizations::set(mask | knife_perf::optimizations::TARGET_RING);
+    let (mut r, control) = setup();
+    let mut stage = r.create_scene_target(CANVAS_W, CANVAS_H, "stage");
+    let canvas = r.create_composite_target(CANVAS_W, CANVAS_H, "canvas");
+    let baseline = r.vita_cache_headroom().unwrap();
+    let mut ring = producer_reuse::Ring::default();
+    if knife_perf::memory_budget::GPU_TARGET_RING_BYTES == 0 {
+        let identity = stage.tex.render_identity();
+        let headroom = r.vita_cache_headroom().unwrap();
+        for _ in 0..64 { ring.rotate(&r, &r.encoder(), &mut stage, &[], 1); }
+        assert_eq!(ring.bytes(), 0);
+        assert_eq!(stage.tex.render_identity(), identity);
+        assert!(!ring.restore_if(&mut stage, Some(identity), &[], 1));
+        assert!(ring.take_for_capture([CANVAS_W, CANVAS_H], [RENDER_W, RENDER_H], &[], 1).is_none());
+        assert_eq!(r.vita_cache_headroom().unwrap(), headroom);
+        knife_perf::optimizations::set(mask);
+        return;
+    }
+    for _ in 0..64 {
+        for _ in 0..8 { ring.rotate(&r, &r.encoder(), &mut stage, &[], 1); }
+        assert_eq!(ring.bytes(), scene_bytes());
+        let old = ring.take_for_capture([CANVAS_W, CANVAS_H], [RENDER_W, RENDER_H],
+            &[stage.tex.render_identity().0, canvas.tex.render_identity().0], 1).unwrap();
+        let attempts = control.borrow().texture_allocation_attempts;
+        let mut enc = r.encoder(); r.copy_target(&mut enc, &stage, &old);
+        r.try_present(enc, &canvas).unwrap();
+        assert_eq!(control.borrow().texture_allocation_attempts, attempts);
+        drop(old); r.vita_reclaim_idle().unwrap();
+        assert_eq!(r.vita_cache_headroom().unwrap(), baseline, "no capture/ring owner may leak across cycles");
+        assert_eq!(r.device.gxm.borrow().live_render_targets(), 2);
+    }
+    knife_perf::optimizations::set(mask);
+}
+
+#[test]
+fn ring_capture_transfer_reuses_storage_and_excludes_incompatible_or_live_surfaces() {
+    let mask = knife_perf::optimizations::mask();
+    knife_perf::optimizations::set(mask | knife_perf::optimizations::TARGET_RING);
+    let (mut r, control) = setup();
+    let mut stage = r.create_scene_target(CANVAS_W, CANVAS_H, "stage");
+    let canvas = r.create_composite_target(CANVAS_W, CANVAS_H, "canvas");
+    let original_id = stage.tex.render_identity().0;
+    let mut ring = producer_reuse::Ring::default();
+    if knife_perf::memory_budget::GPU_TARGET_RING_BYTES == 0 {
+        let identity = stage.tex.render_identity();
+        let headroom = r.vita_cache_headroom().unwrap();
+        for _ in 0..64 { ring.rotate(&r, &r.encoder(), &mut stage, &[], 1); }
+        assert_eq!(ring.bytes(), 0);
+        assert_eq!(stage.tex.render_identity(), identity);
+        assert!(!ring.restore_if(&mut stage, Some(identity), &[], 1));
+        assert!(ring.take_for_capture([CANVAS_W, CANVAS_H], [RENDER_W, RENDER_H], &[], 1).is_none());
+        assert_eq!(r.vita_cache_headroom().unwrap(), headroom);
+        knife_perf::optimizations::set(mask);
+        return;
+    }
+    ring.rotate(&r, &r.encoder(), &mut stage, &[], 1);
+    assert_eq!(ring.bytes(), scene_bytes());
+    assert_ne!(stage.tex.render_identity().0, original_id);
+    let attempts = control.borrow().texture_allocation_attempts;
+    let logical = [CANVAS_W, CANVAS_H]; let physical = [RENDER_W, RENDER_H];
+    assert!(ring.take_for_capture([1, 1], physical, &[], 1).is_none());
+    assert!(ring.take_for_capture(logical, [1, 1], &[], 1).is_none());
+    assert!(ring.take_for_capture(logical, physical, &[original_id], 1).is_none());
+    assert_eq!(ring.bytes(), scene_bytes());
+    let old = ring.take_for_capture(logical, physical,
+        &[stage.tex.render_identity().0, canvas.tex.render_identity().0], 1).unwrap();
+    assert_eq!(old.tex.render_identity().0, original_id);
+    assert_eq!(ring.bytes(), 0);
+    assert_eq!(ring.release(1), 0, "capture owns its storage; releasing the empty ring must not retire it");
+    control.borrow_mut().events.clear();
+    let mut enc = r.encoder(); r.copy_target(&mut enc, &stage, &old);
+    r.try_present(enc, &canvas).unwrap();
+    assert_eq!(control.borrow().texture_allocation_attempts, attempts);
+    assert!(control.borrow().events.iter().any(|e| matches!(e, Event::Copy { src, dst } if src != dst)));
+    assert!(!control.borrow().events.iter().any(|e| matches!(e, Event::Create { .. } | Event::Destroy(_))));
+    knife_perf::optimizations::set(mask);
+}
+
+#[test]
+fn target_ring_restores_exact_memoized_output_without_copying() {
+    let mask = knife_perf::optimizations::mask();
+    let _options = OptimizationScope::set(mask
+        | knife_perf::optimizations::TARGET_RING
+        | knife_perf::optimizations::PRODUCER_REUSE);
+    let (mut r, _control) = setup();
+    let mut stage = r.create_scene_target(CANVAS_W, CANVAS_H, "stage");
+    let memoized = stage.tex.render_identity();
+    let mut ring = producer_reuse::Ring::default();
+    if knife_perf::memory_budget::GPU_TARGET_RING_BYTES == 0 {
+        let identity = stage.tex.render_identity();
+        let headroom = r.vita_cache_headroom().unwrap();
+        for _ in 0..64 { ring.rotate(&r, &r.encoder(), &mut stage, &[], 1); }
+        assert_eq!(ring.bytes(), 0);
+        assert_eq!(stage.tex.render_identity(), identity);
+        assert!(!ring.restore_if(&mut stage, Some(identity), &[], 1));
+        assert!(ring.take_for_capture([CANVAS_W, CANVAS_H], [RENDER_W, RENDER_H], &[], 1).is_none());
+        assert_eq!(r.vita_cache_headroom().unwrap(), headroom);
+        knife_perf::optimizations::set(mask);
+        return;
+    }
+    ring.rotate(&r, &r.encoder(), &mut stage, &[], 1);
+    assert_ne!(stage.tex.render_identity(), memoized);
+    assert!(ring.restore_if(&mut stage, Some(memoized), &[], 1));
+    assert_eq!(stage.tex.render_identity(), memoized);
+    assert!(!ring.restore_if(&mut stage,
+        Some((memoized.0, memoized.1.wrapping_add(1))), &[], 1));
+}
+
+#[test]
+fn required_target_allocation_failure_is_recoverable_before_recorded_commands_run() {
+    let (mut r, control) = setup();
+    let canvas = r.create_scene_target(CANVAS_W, CANVAS_H, "previous complete canvas");
+    let mut pending = r.encoder();
+    r.try_draw(&mut pending, &canvas, Some([1.; 4]), &[]).unwrap();
+    let before = control.borrow().texture_allocation_attempts;
+    control.borrow_mut().events.clear();
+    control.borrow_mut().fail_texture_allocations = usize::MAX;
+    let error = r.try_create_scene_target(CANVAS_W, CANVAS_H, "old frame").err().unwrap();
+    assert!(error.downcast_ref::<FramePreparationError>().is_some(),
+        "a required target failure must use the same retained-frame recovery as deferred uploads: {error:#}");
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 2);
+    drop(pending);
+    assert!(control.borrow().events.is_empty(), "recording must not modify the retained canvas");
+    r.try_present(r.encoder(), &canvas).unwrap();
+    assert_eq!(control.borrow().events.len(), 1);
+    assert!(matches!(control.borrow().events[0], Event::Present(_)));
+}
+
+#[test]
+fn frame_preparation_pressure_is_recoverable_before_any_frame_submission() {
+    let (mut r, control) = setup();
+    let canvas = r.create_target(2, 2, "previous complete canvas");
+    let tex = r.defer_altered([2, 2], [2, 2], Arc::from([2, 117]), "missing", decode_deferred_test).unwrap();
+    let mut enc = r.encoder();
+    r.try_draw(&mut enc, &canvas, None, &[Quad::rect(tex, [0., 0., 2., 2.], [1.; 4])]).unwrap();
+    let available = r.vita_cache_headroom().unwrap();
+    control.borrow_mut().external_cdram_bytes = available;
+    control.borrow_mut().events.clear();
+    let error = r.try_present(enc, &canvas).unwrap_err();
+    assert!(error.downcast_ref::<FramePreparationError>().is_some());
+    assert!(is_texture_memory_pressure(&error));
+    assert!(format!("{error:#}").contains("physical-page admission failed"));
+    assert!(control.borrow().events.is_empty(), "the previous complete stage remains untouched");
+    let allocations = control.borrow().texture_allocation_attempts;
+    let retained = r.encoder();
+    r.try_present(retained, &canvas).unwrap();
+    assert_eq!(control.borrow().texture_allocation_attempts, allocations);
+    assert!(matches!(control.borrow().events.last(), Some(Event::Present(_))),
+        "the previous canvas remains displayable without allocating another texture");
+}
+
+#[test]
+fn stale_zero_free_memory_does_not_reject_a_valid_native_allocation() {
+    let (mut r, control) = setup();
+    let canvas = r.create_target(2, 2, "stale-headroom-canvas");
+    let tex = r.defer_altered([2, 2], [2, 2], Arc::from([2, 117]),
+        "stale-headroom-atlas", decode_deferred_test).unwrap();
+    let before = control.borrow().texture_allocation_attempts;
+    control.borrow_mut().reported_cdram_free = Some(0);
+    submit_deferred(&mut r, &canvas, &[tex.clone()]).unwrap();
+    assert!(tex.native.resident_id().is_ok());
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 1);
+    assert!(matches!(control.borrow().events.last(), Some(Event::Present(_))));
+}
+
+#[test]
+fn stale_zero_free_memory_does_not_reject_an_immediate_image_upload() {
+    let (r, control) = setup();
+    let before = control.borrow().texture_allocation_attempts;
+    control.borrow_mut().reported_cdram_free = Some(0);
+    let pixels = [255u8; 2 * 2 * 4];
+    let image = r.try_upload(2, 2, Upload::Rgba8(&pixels), "immediate-image").unwrap();
+    assert!(image.native.resident_id().is_ok());
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 1);
+}
+
+#[test]
+fn stale_headroom_allows_dxt_upload_without_changing_the_payload_or_reloading() {
+    for format in [0x8500_0000, 0x8700_0000] {
+        let (mut r, control) = setup();
+        let canvas = r.create_target(2, 2, "stale-dxt-canvas");
+        let bytes = gxt_fixture([4, 4], format);
+        let reads = Rc::new(Cell::new(0));
+        let tex = defer_test_gxt(&r, &bytes, {
+            let bytes = bytes.clone(); let reads = reads.clone();
+            Rc::new(move || { reads.set(reads.get() + 1); Ok(bytes.clone()) })
+        }).unwrap();
+        control.borrow_mut().reported_cdram_free = Some(0);
+        let before = control.borrow().texture_allocation_attempts;
+        submit_deferred(&mut r, &canvas, &[tex.clone()]).unwrap();
+        assert!(tex.native.resident_id().is_ok());
+        assert_eq!(reads.get(), 1);
+        assert_eq!(control.borrow().texture_allocation_attempts - before, 1);
+        assert_eq!(control.borrow().events.iter()
+            .filter(|e| matches!(e, Event::CreateCompressed { .. })).count(), 1);
+    }
+}
+
+#[test]
+fn stale_headroom_does_not_bypass_the_deferred_cache_budget() {
+    let (r, control) = setup();
+    r.device.deferred_budget.set(0);
+    control.borrow_mut().reported_cdram_free = Some(0);
+    let before = control.borrow().texture_allocation_attempts;
+    let mut admit = |reserve: &mut dyn FnMut() -> Result<()>, _reason| reserve().map(|_| true);
+    let error = admit_deferred_upload(&r.device, CDRAM_GRANULE, &HashSet::new(), &mut admit).unwrap_err();
+    assert!(is_texture_memory_pressure(&error));
+    assert!(format!("{error:#}").contains("deferred texture budget"));
+    assert_eq!(control.borrow().texture_allocation_attempts, before);
+}
+
+#[test]
+fn render_targets_use_real_reservations_even_when_free_memory_queries_are_stale() {
+    let (r, control) = setup();
+    control.borrow_mut().reported_cdram_free = Some(0);
+    let before = control.borrow().texture_allocation_attempts;
+    let target = r.try_create_target(2, 2, "physically-reserved-rt").unwrap();
+    assert!(target.tex.native.resident_id().is_ok());
+    assert_eq!(control.borrow().texture_allocation_attempts, before + 1);
+    control.borrow_mut().external_cdram_bytes = r.device.call(|g| g.actual_cdram_available()).unwrap();
+    assert!(r.try_create_target(2, 2, "exhausted-rt").is_err());
+    assert_eq!(control.borrow().texture_allocation_attempts, before + 1);
+}
+
+#[test]
+fn zero_headroom_with_real_exhaustion_stops_and_keeps_the_previous_frame() {
+    let (mut r, control) = setup();
+    let canvas = r.create_target(2, 2, "previous-canvas");
+    let active = r.defer_altered([2, 2], [2, 2], Arc::from([2, 117]),
+        "pinned-image", decode_deferred_test).unwrap();
+    submit_deferred(&mut r, &canvas, &[active.clone()]).unwrap();
+    let active_id = active.native.resident_id().unwrap().0;
+    let missing = r.defer_altered([2, 2], [2, 2], Arc::from([2, 118]),
+        "missing-image", decode_deferred_test).unwrap();
+    let available = r.vita_cache_headroom().unwrap();
+    control.borrow_mut().external_cdram_bytes = available;
+    control.borrow_mut().reported_cdram_free = Some(0);
+    control.borrow_mut().events.clear();
+    let before = control.borrow().texture_allocation_attempts;
+    // A real storage reservation detects exhaustion before any upload attempt.
+    let error = submit_deferred(&mut r, &canvas, &[active.clone(), missing.clone()]).unwrap_err();
+    assert!(error.downcast_ref::<FramePreparationError>().is_some());
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 0);
+    assert_eq!(active.native.resident_id().unwrap().0, active_id);
+    assert!(missing.native.resident_id().is_err());
+    assert!(control.borrow().events.is_empty());
+    r.try_present(r.encoder(), &canvas).unwrap();
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 0);
+    assert!(matches!(control.borrow().events.last(), Some(Event::Present(_))));
+}
+
+#[test]
+fn submitted_driver_failure_is_not_a_safe_frame_preparation_error() {
+    let (mut r, control) = setup();
+    let canvas = r.create_target(2, 2, "driver-failure-canvas");
+    let mut enc = r.encoder();
+    r.try_draw(&mut enc, &canvas, None,
+        &[Quad::rect(r.white.clone(), [0., 0., 2., 2.], [1.; 4])]).unwrap();
+    control.borrow_mut().fail_next_draw = true;
+    let error = r.try_present(enc, &canvas).unwrap_err();
+    assert!(error.downcast_ref::<FramePreparationError>().is_none(),
+        "an already submitted frame cannot be restored as if no GPU writes occurred");
+    assert!(control.borrow().events.iter().any(|event| matches!(event, Event::Begin { .. })));
+}
+
+#[test]
 fn frame_admission_keeps_complete_frame_pins_and_does_not_retry_native_upload_failure() {
     let (mut r, control) = setup();
     let canvas = r.create_target(2, 2, "canvas-test");
@@ -990,6 +1468,205 @@ fn immediate_native_encoded_upload_fits_one_allocation_instead_of_a_double_bake_
 }
 
 #[test]
+fn allocation_failure_retries_long_and_wide_graded_art_without_losing_pixels() {
+    for [width, height] in [[503, 2048], [2048, 503], [1314, 788], [960, 540]] {
+        let (r, control) = setup();
+        let pixels = vec![117; (width * height * 4) as usize];
+        control.borrow_mut().fail_texture_allocations = 1;
+        let before = control.borrow().texture_allocation_attempts;
+        let texture = r.try_upload_baked(width, height, &pixels, "graded-art").unwrap();
+        assert_eq!(texture.physical_size(), [width, height]);
+        let id = texture.native.resident_id().unwrap();
+        assert_eq!(r.device.call(|g| g.read_texture(&id)).unwrap(), pixels);
+        assert_eq!(control.borrow().texture_allocation_attempts - before, 2);
+        assert_eq!(control.borrow().pressure_waits, 1);
+        assert!(!control.borrow().events.iter().any(|e| matches!(e, Event::Destroy(_))));
+    }
+}
+
+#[test]
+fn allocation_failure_reclaims_idle_gxt_and_preserves_every_current_frame_texture() {
+    for format in [0x8500_0000, 0x8700_0000] {
+        let (mut r, control) = setup();
+        let canvas = r.create_target(2, 2, "allocation-recovery-canvas");
+        let bytes = gxt_fixture([4, 4], format);
+        let make = || defer_test_gxt(&r, &bytes, {
+            let bytes = bytes.clone(); Rc::new(move || Ok(bytes.clone()))
+        }).unwrap();
+        let idle = make();
+        let active = make();
+        let missing = make();
+        submit_deferred(&mut r, &canvas, &[idle.clone(), active.clone()]).unwrap();
+        let idle_id = idle.native.resident_id().unwrap().0;
+        let active_id = active.native.resident_id().unwrap().0;
+        control.borrow_mut().events.clear();
+        control.borrow_mut().fail_texture_allocations = 2;
+        let before = control.borrow().texture_allocation_attempts;
+        submit_deferred(&mut r, &canvas, &[active.clone(), missing.clone()]).unwrap();
+        assert!(idle.native.resident_id().is_err());
+        assert_eq!(active.native.resident_id().unwrap().0, active_id);
+        assert!(missing.native.resident_id().is_ok());
+        let trace = control.borrow();
+        assert_eq!(trace.texture_allocation_attempts - before, 3);
+        assert_eq!(trace.events.iter().filter(|e| matches!(e, Event::Destroy(id) if *id == idle_id)).count(), 1);
+        assert!(!trace.events.iter().any(|e| matches!(e, Event::Destroy(id) if *id == active_id)));
+        assert_eq!(trace.events.iter().filter(|e| matches!(e, Event::CreateCompressed { .. })).count(), 1);
+        assert_eq!(trace.events.iter().filter(|e| matches!(e, Event::Present(_))).count(), 1);
+    }
+}
+
+#[test]
+fn allocation_failure_stops_after_bounded_recovery_and_keeps_active_frame_intact() {
+    let (mut r, control) = setup();
+    let canvas = r.create_target(2, 2, "allocation-failure-canvas");
+    let bytes = gxt_fixture([4, 4], 0x8700_0000);
+    let make = || defer_test_gxt(&r, &bytes, {
+        let bytes = bytes.clone(); Rc::new(move || Ok(bytes.clone()))
+    }).unwrap();
+    let active = make();
+    let missing = make();
+    submit_deferred(&mut r, &canvas, &[active.clone()]).unwrap();
+    let active_id = active.native.resident_id().unwrap().0;
+    control.borrow_mut().events.clear();
+    control.borrow_mut().fail_texture_allocations = usize::MAX;
+    let before = control.borrow().texture_allocation_attempts;
+    let error = submit_deferred(&mut r, &canvas, &[active.clone(), missing.clone()]).unwrap_err();
+    assert!(format!("{error:#}").contains("injected native CDRAM allocation failure"));
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 2);
+    assert_eq!(active.native.resident_id().unwrap().0, active_id);
+    assert!(missing.native.resident_id().is_err());
+    assert!(control.borrow().events.is_empty(), "a failed preparation must not submit a partial frame");
+}
+
+#[test]
+fn allocation_failure_cannot_churn_the_complete_idle_cache() {
+    let (mut r, control) = setup();
+    let canvas = r.create_target(2, 2, "allocation-limit-canvas");
+    let idle = (0..12).map(|value| r.defer_altered([2, 2], [2, 2],
+        Arc::from([2, value]), "idle", decode_deferred_test).unwrap()).collect::<Vec<_>>();
+    submit_deferred(&mut r, &canvas, &idle).unwrap();
+    control.borrow_mut().events.clear();
+    control.borrow_mut().fail_texture_allocations = usize::MAX;
+    let before = control.borrow().texture_allocation_attempts;
+    let error = r.try_upload_baked(503, 2048, &vec![117; 503 * 2048 * 4], "persistent-failure").err().unwrap();
+    assert!(format!("{error:#}").contains("10 bounded attempts"));
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 10);
+    assert_eq!(idle.iter().filter(|tex| tex.native.resident_id().is_ok()).count(), 4);
+    assert!(!control.borrow().events.iter().any(|e| matches!(e, Event::Create { .. } | Event::Present(_))));
+}
+
+#[test]
+fn allocation_failure_retries_a_decoded_reload_without_reading_or_decoding_twice() {
+    let (mut r, control) = setup();
+    let canvas = r.create_target(2, 2, "reload-recovery-canvas");
+    let reads = Rc::new(Cell::new(0));
+    let load = { let reads = reads.clone(); Rc::new(move || {
+        reads.set(reads.get() + 1); Ok(vec![2, 117])
+    }) };
+    let tex = r.defer_altered_reload([2, 2], [2, 2], 2, "decoded-reload", load, decode_deferred_test).unwrap();
+    control.borrow_mut().fail_texture_allocations = 1;
+    let before = control.borrow().texture_allocation_attempts;
+    submit_deferred(&mut r, &canvas, &[tex.clone()]).unwrap();
+    assert_eq!(reads.get(), 1);
+    assert_eq!(control.borrow().texture_allocation_attempts - before, 2);
+    let id = tex.native.resident_id().unwrap();
+    assert_eq!(r.device.call(|g| g.read_texture(&id)).unwrap(), vec![117; 16]);
+}
+
+#[test]
+fn physical_pressure_escalates_to_game_caches_for_rgba_and_dxt_without_redecode() {
+    for compressed in [false, true] {
+        let (mut r, control) = setup();
+        let canvas = r.create_target(2, 2, "canvas");
+        let active = r.create_target(2, 2, "live story");
+        let active_id = active.tex.native.resident_id().unwrap().0;
+        let mut idle = Some(r.create_target(2, 2, "optional game cache"));
+        let reads = Rc::new(Cell::new(0));
+        let texture = if compressed {
+            let bytes = gxt_fixture([4, 4], 0x8700_0000);
+            let load = { let reads = reads.clone(); let bytes = bytes.clone();
+                Rc::new(move || { reads.set(reads.get()+1); Ok(bytes.clone()) }) };
+            defer_test_gxt(&r, &bytes, load).unwrap()
+        } else {
+            let load = { let reads = reads.clone();
+                Rc::new(move || { reads.set(reads.get()+1); Ok(vec![2, 73]) }) };
+            r.defer_altered_reload([2, 2], [2, 2], 2, "menu atlas", load, decode_deferred_test).unwrap()
+        };
+        let mut enc = r.encoder();
+        r.try_draw(&mut enc, &canvas, None, &[
+            Quad::rect(active.tex.clone(), [0.,0.,2.,2.], [1.;4]),
+            Quad::rect(texture.clone(), [0.,0.,2.,2.], [1.;4]),
+        ]).unwrap();
+        control.borrow_mut().events.clear();
+        control.borrow_mut().fail_texture_allocations = usize::MAX;
+        let mut recoveries = 0;
+        r.try_present_with_recovery(enc, &canvas, |operation, reason| {
+            if reason == FrameAdmissionReason::AllocationRetry {
+                recoveries += 1;
+                assert!(!control.borrow().events.iter().any(|e| matches!(e, Event::Present(_) | Event::Draw { .. })));
+                drop(idle.take());
+                control.borrow_mut().fail_texture_allocations = 0;
+            }
+            operation().map(|_| true)
+        }).unwrap();
+        assert_eq!(recoveries, 1);
+        assert_eq!(reads.get(), 1);
+        assert_eq!(active.tex.native.resident_id().unwrap().0, active_id);
+        assert!(texture.native.resident_id().is_ok());
+        assert_eq!(control.borrow().events.iter().filter(|e| matches!(e, Event::Present(_))).count(), 1);
+    }
+}
+
+#[test]
+fn outer_allocation_recovery_is_once_per_frame_and_never_for_other_errors() {
+    let (r, _) = setup();
+    let calls = Cell::new(0);
+    let mut used = false;
+    let mut admit = |operation: &mut dyn FnMut() -> Result<()>, reason| {
+        assert_eq!(reason, FrameAdmissionReason::AllocationRetry);
+        calls.set(calls.get()+1);
+        operation().map(|_| true)
+    };
+    let bad = retry_frame_allocation::<()>(&r.device, &mut admit, &mut used, || Err(anyhow!("corrupt source")));
+    assert!(bad.is_err());
+    assert!(!used);
+    assert_eq!(calls.get(), 0);
+    for _ in 0..2 {
+        assert!(retry_frame_allocation::<()>(&r.device, &mut admit, &mut used,
+            || Err(anyhow!("allocation denied").context(TextureMemoryPressure))).is_err());
+    }
+    assert_eq!(calls.get(), 1);
+}
+
+#[test]
+fn all_image_classes_share_native_budget_and_release_back_to_baseline() {
+    let (mut r, control) = setup();
+    let baseline = r.vita_cache_headroom().unwrap();
+    for kind in 0..5 {
+        let texture = match kind {
+            0 => r.try_upload(2, 2, Upload::R8(&[255;4]), "font").unwrap(),
+            1 => r.try_upload_baked(2, 2, &[73;16], "graded CG").unwrap(),
+            2 => r.try_create_scene_target(2, 2, "offscreen").unwrap().tex,
+            3 => r.try_upload(2, 2, Upload::Rgba8(&[73;16]), "UI").unwrap(),
+            _ => {
+                let bytes = gxt_fixture([4,4], 0x8500_0000);
+                let tex = defer_test_gxt(&r, &bytes, { let bytes=bytes.clone(); Rc::new(move || Ok(bytes.clone())) }).unwrap();
+                let canvas = r.create_target(2, 2, "probe canvas");
+                submit_deferred(&mut r, &canvas, &[tex.clone()]).unwrap();
+                tex
+            }
+        };
+        assert!(r.vita_cache_headroom().unwrap() < baseline, "class {kind} must be charged");
+        drop(texture);
+        // Retire submitted owners before checking the complete physical balance.
+        r.device.call(|g| g.reclaim_retired(true)).unwrap();
+        r.vita_reclaim_idle().unwrap();
+        assert_eq!(r.vita_cache_headroom().unwrap(), baseline, "class {kind} leaked its allocation");
+    }
+    assert!(control.borrow().texture_allocation_attempts >= 5);
+}
+
+#[test]
 fn immediate_r8_upload_uses_one_block_and_does_not_evict_an_idle_image() {
     let (mut r, control) = setup();
     let canvas = r.create_target(2, 2, "canvas-test");
@@ -1223,7 +1900,7 @@ fn deferred_cache_evicts_inactive_resources_but_pins_the_whole_frame() {
     draw(&mut r, &[a.clone()]).unwrap();
     assert_ne!(a.native.resident_id().unwrap().0, first_a);
     control.borrow_mut().events.clear();
-    assert!(draw(&mut r, &[a.clone(), b.clone(), c.clone()]).unwrap_err().to_string().contains("deferred texture budget"));
+    assert!(format!("{:#}", draw(&mut r, &[a.clone(), b.clone(), c.clone()]).unwrap_err()).contains("deferred texture budget"));
     assert!(control.borrow().events.is_empty(), "over-budget frame must fail before any GPU commands");
 }
 
@@ -1980,6 +2657,7 @@ fn visible_ps_copies_before_its_draw_and_keeps_following_quads() {
         Command::End => "end",
         Command::Copy { .. } => "copy",
         Command::Draw { .. } => "draw",
+        Command::GroupCut(_) => "group-cut",
     }).collect();
     let copy = kinds.iter().position(|k| *k == "copy").expect("copy recorded");
     let ps_draw = kinds.iter().rposition(|k| *k == "draw").expect("draw recorded");
@@ -2005,6 +2683,112 @@ fn identical_draws_in_one_run_are_coalesced() {
         _ => None,
     });
     assert_eq!(vertices, Some(12), "two quads of six vertices");
+}
+
+fn sparse_test_quad(r: &Renderer) -> Quad {
+    let source = r.upload(624, 415, Upload::Rgba8(&vec![127; 624 * 415 * 4]), "verified sparse fixture");
+    let source = GpuTexture::with_sparse_coverage(source, SparseCoveragePlan::Img0436);
+    Quad { blend: Blend::Ps(PsOp::DodgeAlpha),
+        ..Quad::rect(source, [10., 20., 1248., 830.], [0.7, 0.5, 0.3, 0.6]) }
+}
+
+#[test]
+fn sparse_coverage_single_quad_keeps_one_draw_and_one_snapshot_fallback() {
+    for (fetch, capabilities, expected_shader, copies) in [
+        (true, 1u64 << 29, EffectShader::PsFetch7, 0),
+        (true, 1u64 << 17, EffectShader::PsFetch, 0),
+        (true, 0, EffectShader::Ps, 1),
+        (false, (1 << 17) | (1 << 29), EffectShader::Ps, 1),
+    ] {
+        let _options = OptimizationScope::set(knife_perf::optimizations::SPARSE_COVERAGE
+            | knife_perf::optimizations::PS_OP7
+            | if fetch { knife_perf::optimizations::PS_FETCH } else { 0 });
+        let (mut r, control) = setup();
+        control.borrow_mut().shader_capabilities = capabilities;
+        let q = sparse_test_quad(&r);
+        let target = r.create_scene_target(CANVAS_W, CANVAS_H, "sparse target");
+        let mut enc = r.encoder();
+        r.try_draw(&mut enc, &target, None, &[q]).unwrap();
+        assert_eq!(enc.commands.iter().filter(|c| matches!(c, Command::Copy { .. })).count(), copies);
+        assert_eq!(enc.commands.iter().filter(|c| matches!(c, Command::Begin { .. })).count(), 1);
+        let draws: Vec<_> = enc.commands.iter().filter_map(|c| match c {
+            Command::Draw { shader, vertices, .. } => Some((*shader, vertices.len())), _ => None,
+        }).collect();
+        assert_eq!(draws, [(expected_shader, 68 * 6)], "one layer is one native draw even without fetch");
+        r.try_present(enc, &target).unwrap();
+        let trace = control.borrow();
+        assert_eq!(trace.events.iter().filter(|e| matches!(e, Event::Draw { .. })).count(), 1);
+        assert_eq!(trace.events.iter().filter(|e| matches!(e, Event::Copy { .. })).count(), copies);
+    }
+}
+
+#[test]
+fn sparse_coverage_full_uv_affine_vertices_preserve_original_mapping() {
+    let _options = OptimizationScope::set(knife_perf::optimizations::SPARSE_COVERAGE);
+    let (r, _) = setup();
+    let mut q = sparse_test_quad(&r);
+    q.pos = [[100., 200.], [1348., 512.], [1140.5, 1342.], [-107.5, 1030.]];
+    let vertices = quad_vertices(&q, [1920., 1080.], [0.5; 2]).unwrap();
+    assert_eq!(vertices.len(), 68 * 6);
+    for v in vertices {
+        let expected = [q.pos[0][0] + (q.pos[1][0] - q.pos[0][0]) * v.uv[0]
+                + (q.pos[3][0] - q.pos[0][0]) * v.uv[1],
+            q.pos[0][1] + (q.pos[1][1] - q.pos[0][1]) * v.uv[0]
+                + (q.pos[3][1] - q.pos[0][1]) * v.uv[1]];
+        let actual = [(v.pos[0] + 1.) * 960., (1. - v.pos[1]) * 540.];
+        assert!((actual[0] - expected[0]).abs() < 0.0003);
+        assert!((actual[1] - expected[1]).abs() < 0.0003);
+        assert_eq!(v.color, q.color);
+    }
+}
+
+#[test]
+fn sparse_coverage_rejects_mirrored_cropped_warped_and_material_inputs() {
+    let _options = OptimizationScope::set(knife_perf::optimizations::SPARSE_COVERAGE);
+    let (r, _) = setup();
+    let original = sparse_test_quad(&r);
+    for kind in 0..12 {
+        let mut q = original.clone();
+        match kind {
+            0 => q.uv = [[1., 0.], [0., 0.], [0., 1.], [1., 1.]],
+            1 => q.uv = [[0.25, 0.], [0.75, 0.], [0.75, 1.], [0.25, 1.]],
+            2 => q.pos[2][0] += 1.,
+            3 => q.clip = Some(q.pos),
+            4 => q.rule = Some(RuleMask::new(r.white.clone(), 0.5)),
+            5 => q.soft = Some(SoftClip { inner: [0., 0., 2., 2.], pivot: [0., 0.],
+                rot: 0., radius: 1., row: 0, texels: 4, fill: 0. }),
+            6 => q.haze[0][0] = 0.25,
+            7 => q.masked = true,
+            8 => q.shade = Shade::NoAlpha,
+            9 => q.shade = Shade::Fill,
+            10 => q.blend = Blend::Alpha,
+            _ => q.color[3] = 0.,
+        }
+        assert!(quad_vertices(&q, [1920., 1080.], [0.5; 2]).unwrap().len() <= 6, "material {kind}");
+    }
+    let _disabled = OptimizationScope::set(0);
+    assert_eq!(quad_vertices(&original, [1920., 1080.], [0.5; 2]).unwrap().len(), 6);
+}
+
+#[test]
+fn sparse_coverage_requires_marker_exact_size_and_unmodified_source() {
+    let _options = OptimizationScope::set(knife_perf::optimizations::SPARSE_COVERAGE);
+    let (r, _) = setup();
+    let unmarked = r.upload(624, 415, Upload::Rgba8(&vec![127; 624 * 415 * 4]), "same size without identity");
+    let mut q = Quad { blend: Blend::Ps(PsOp::DodgeAlpha),
+        ..Quad::rect(unmarked, [0., 0., 1248., 830.], [1.; 4]) };
+    assert_eq!(quad_vertices(&q, [1920., 1080.], [0.5; 2]).unwrap().len(), 6);
+    let wrong = r.upload(624, 414, Upload::Rgba8(&vec![127; 624 * 414 * 4]), "wrong physical height");
+    q.tex = GpuTexture::with_sparse_coverage(wrong, SparseCoveragePlan::Img0436);
+    assert_eq!(quad_vertices(&q, [1920., 1080.], [0.5; 2]).unwrap().len(), 6);
+    q = sparse_test_quad(&r);
+    assert_eq!(quad_vertices(&q, [1920., 1080.], [0.5; 2]).unwrap().len(), 408);
+    r.try_write_region(&q.tex, [0, 0, 1, 1], 4, &[255; 4]).unwrap();
+    assert_eq!(quad_vertices(&q, [1920., 1080.], [0.5; 2]).unwrap().len(), 6,
+        "writing new pixels invalidates the admitted immutable alpha support");
+    q.pos[0][0] = f32::NAN;
+    assert!(quad_vertices(&q, [1920., 1080.], [0.5; 2]).is_err(),
+        "optional coverage must not hide invalid original draw parameters");
 }
 
 #[test]
@@ -2107,6 +2891,146 @@ fn ps_specialised_routes_require_capabilities_and_keep_group_fallbacks() {
 }
 
 #[test]
+fn ps7_fetch_keeps_every_general_source_material_input() {
+    let _options = OptimizationScope::set(knife_perf::optimizations::PS_FETCH | (1 << 28));
+    let (mut r, control) = setup();
+    let target = r.create_target(8, 8, "op7 target");
+    let source = r.create_writable(8, 8, false, "op7 source");
+    let rule = r.create_writable(8, 8, true, "op7 rule");
+    for kind in 0..8 {
+        let mut q = Quad { blend: Blend::Ps(PsOp::DodgeAlpha),
+            ..Quad::rect(source.clone(), [0., 0., 8., 8.], [0.3, 0.6, 0.9, 0.4]) };
+        if matches!(kind, 1 | 7) { q.haze = [[0.2, 0.4, 0.6, 0.25], [0.1, 0.3, 0.5, 0.75]]; }
+        if matches!(kind, 2 | 7) { q.soft = Some(SoftClip { inner: [1., 1., 6., 6.],
+            pivot: [4., 4.], rot: 0.2, radius: 2., row: 3, texels: 7, fill: 0.3 }); }
+        if matches!(kind, 3 | 4 | 7) { q.rule = Some(RuleMask { tex: rule.clone(),
+            progress: 0.37, soft: 0.25, flip: 3, invert: true }); }
+        if matches!(kind, 4 | 7) { q.masked = true; }
+        if kind == 5 { q.shade = Shade::Fill; }
+        if kind == 6 { q.shade = Shade::NoAlpha; }
+        let mut general = None;
+        for capabilities in [1u64 << 17, (1 << 17) | (1 << 29), 1 << 29] {
+            control.borrow_mut().shader_capabilities = capabilities;
+            control.borrow_mut().events.clear();
+            let mut enc = r.encoder();
+            r.try_draw(&mut enc, &target, None, &[q.clone()]).unwrap();
+            r.try_present(enc, &target).unwrap();
+            let trace = control.borrow();
+            let (shader, abi) = trace.events.iter().find_map(|event| match event {
+                Event::Draw { shader, blend, textures, params, vertices } => Some((*shader as u32,
+                    (*blend, *textures, params.map(f32::to_bits), vertices.iter().map(|v|
+                        v.pos.into_iter().chain(v.uv).chain(v.color)
+                            .chain(v.haze.into_iter().flatten()).chain(v.soft.into_iter().flatten())
+                            .map(f32::to_bits).collect::<Vec<_>>()).collect::<Vec<_>>()))),
+                _ => None,
+            }).unwrap();
+            assert_eq!(shader, if capabilities == 1 << 17 { 17 } else { 29 }, "material {kind}");
+            assert!(!trace.events.iter().any(|event| matches!(event, Event::Copy { .. })));
+            if let Some(expected) = &general { assert_eq!(&abi, expected, "material {kind}"); }
+            else { general = Some(abi); }
+        }
+    }
+}
+
+#[test]
+fn ps7_fetch_falls_back_by_capability_and_leaves_other_ops_unchanged() {
+    let (mut r, control) = setup();
+    let target = r.create_target(8, 8, "op7 fallback target");
+    for (enabled, op7_enabled, capabilities, op, expected, copied) in [
+        (true, true, 1u64 << 29, PsOp::DodgeAlpha, 29, false),
+        (true, true, (1 << 29) | (1 << 17), PsOp::DodgeAlpha, 29, false),
+        (true, true, 1 << 17, PsOp::DodgeAlpha, 17, false),
+        (true, true, 0, PsOp::DodgeAlpha, 14, true),
+        (false, true, (1 << 29) | (1 << 17), PsOp::DodgeAlpha, 14, true),
+        (true, false, (1 << 29) | (1 << 17), PsOp::DodgeAlpha, 17, false),
+        (true, false, 1 << 29, PsOp::DodgeAlpha, 14, true),
+        (true, true, 1 << 29, PsOp::Dodge, 14, true),
+        (true, true, (1 << 29) | (1 << 17), PsOp::Dodge, 17, false),
+        (true, true, (1 << 29) | (1 << 18), PsOp::Normal, 18, false),
+    ] {
+        let _options = OptimizationScope::set(
+            if enabled { knife_perf::optimizations::PS_FETCH } else { 0 }
+            | if op7_enabled { 1 << 28 } else { 0 });
+        control.borrow_mut().shader_capabilities = capabilities;
+        let q = Quad { blend: Blend::Ps(op),
+            ..Quad::rect(r.white.clone(), [0., 0., 8., 8.], [1.; 4]) };
+        let mut enc = r.encoder();
+        r.try_draw(&mut enc, &target, None, &[q]).unwrap();
+        assert!(enc.commands.iter().any(|command| matches!(command,
+            Command::Draw { shader, .. } if *shader as u32 == expected)), "op={op:?} caps={capabilities:x}");
+        assert_eq!(enc.commands.iter().any(|command| matches!(command, Command::Copy { .. })), copied);
+    }
+}
+
+#[test]
+fn ps7_group_fetch_keeps_group_abi_and_independent_normal_priority() {
+    let _options = OptimizationScope::set(knife_perf::optimizations::PS_FETCH | (1 << 28));
+    let (mut r, control) = setup();
+    let stage = r.create_target(8, 8, "op7 group stage");
+    let pixel = r.create_target(8, 8, "op7 group pixel");
+    let mask = r.create_target(8, 8, "op7 group mask");
+    let mut general = None;
+    for capabilities in [1u64 << 17, (1 << 17) | (1 << 29), 1 << 29, 0] {
+        control.borrow_mut().shader_capabilities = capabilities;
+        let mut enc = r.encoder();
+        r.try_group_composite(&mut enc, &stage, &pixel, &mask,
+            Blend::Ps(PsOp::DodgeAlpha), 0.37).unwrap();
+        let (shader, blend, textures, params, vertices) = enc.commands.iter().find_map(|command| match command {
+            Command::Draw { shader, blend, textures, params, vertices, .. } => Some((*shader as u32,
+                *blend, textures.each_ref().map(|tex| tex.as_ref().map(|tex| Rc::as_ptr(tex) as usize)),
+                params.map(f32::to_bits), vertices.iter().map(|v|
+                    v.pos.into_iter().chain(v.uv).chain(v.color)
+                        .chain(v.haze.into_iter().flatten()).chain(v.soft.into_iter().flatten())
+                        .map(f32::to_bits).collect::<Vec<_>>()).collect::<Vec<_>>())),
+            _ => None,
+        }).unwrap();
+        let expected = if capabilities & (1 << 29) != 0 { 29 } else if capabilities != 0 { 17 } else { 14 };
+        assert_eq!(shader, expected, "caps={capabilities:x}");
+        assert_eq!(params[7], 1.0f32.to_bits());
+        assert_eq!(enc.commands.iter().any(|command| matches!(command, Command::Copy { .. })), capabilities == 0);
+        if capabilities != 0 {
+            let abi = (blend, textures, params, vertices);
+            if let Some(expected) = &general { assert_eq!(&abi, expected); } else { general = Some(abi); }
+        }
+    }
+    control.borrow_mut().shader_capabilities = (1 << 17) | (1 << 18) | (1 << 19) | (1 << 29);
+    let mut enc = r.encoder();
+    r.try_group_composite(&mut enc, &stage, &pixel, &mask, Blend::Ps(PsOp::Normal), 0.37).unwrap();
+    assert!(enc.commands.iter().any(|command| matches!(command,
+        Command::Draw { shader: EffectShader::PsGroup19, .. })));
+    let _disabled = OptimizationScope::set(knife_perf::optimizations::PS_FETCH);
+    for (capabilities, expected, copied) in [(1u64 << 29, 14, true), ((1 << 29) | (1 << 17), 17, false)] {
+        control.borrow_mut().shader_capabilities = capabilities;
+        let mut enc = r.encoder();
+        r.try_group_composite(&mut enc, &stage, &pixel, &mask,
+            Blend::Ps(PsOp::DodgeAlpha), 0.37).unwrap();
+        assert!(enc.commands.iter().any(|command| matches!(command,
+            Command::Draw { shader, .. } if *shader as u32 == expected)));
+        assert_eq!(enc.commands.iter().any(|command| matches!(command, Command::Copy { .. })), copied);
+    }
+}
+
+#[test]
+fn ps7_fetch_counts_only_executed_op7_draws() {
+    let _options = OptimizationScope::set(knife_perf::optimizations::PS_FETCH | (1 << 28));
+    let (mut r, control) = setup();
+    control.borrow_mut().shader_capabilities = 1 << 29;
+    let target = r.create_target(8, 8, "op7 metrics");
+    let q = Quad { blend: Blend::Ps(PsOp::DodgeAlpha),
+        ..Quad::rect(r.white.clone(), [0., 0., 8., 8.], [1.; 4]) };
+    knife_perf::set_enabled(true);
+    let before = knife_perf::get(knife_perf::Metric::PsOp7);
+    let mut enc = r.encoder();
+    r.try_draw(&mut enc, &target, None, &[q]).unwrap();
+    assert!(enc.commands.iter().any(|command| matches!(command,
+        Command::Draw { shader, .. } if *shader as u32 == 29)));
+    assert_eq!(knife_perf::get(knife_perf::Metric::PsOp7).delta(before).calls, 0);
+    r.try_present(enc, &target).unwrap();
+    assert_eq!(knife_perf::get(knife_perf::Metric::PsOp7).delta(before).calls, 1);
+    knife_perf::set_enabled(false);
+}
+
+#[test]
 fn darken2_recording_uses_only_the_plain_source_and_falls_back_before_omitting_snapshot() {
     let _options = OptimizationScope::set(knife_perf::optimizations::PS_FETCH);
     let (mut r, control) = setup();
@@ -2114,7 +3038,7 @@ fn darken2_recording_uses_only_the_plain_source_and_falls_back_before_omitting_s
     let mut q = Quad::rect(r.white.clone(), [0., 0., 2., 2.], [0.4, 0.5, 0.6, 0.7]);
     q.blend = Blend::Ps(PsOp::Darken);
     for (capabilities, shade, expected, snapshot) in [
-        (1u32 << 25, Shade::Sprite, EffectShader::PsFetch2, false),
+        (1u64 << 25, Shade::Sprite, EffectShader::PsFetch2, false),
         ((1 << 25) | (1 << 17), Shade::Sprite, EffectShader::PsFetch2, false),
         ((1 << 25) | (1 << 17), Shade::NoAlpha, EffectShader::PsFetch, false),
         (1 << 25, Shade::Fill, EffectShader::Ps, true),
@@ -2143,12 +3067,32 @@ fn stage_prefix_frame(r: &Renderer, shift: f32) -> Vec<Quad> {
     quads
 }
 
+// Stable Tsukihime deliberately gives this optional cache zero bytes. Exercise
+// the real bypass repeatedly, preserving every source draw and owner.
+fn verify_disabled_prefix(r: &mut Renderer, stage: &RenderTarget) -> bool {
+    if knife_perf::memory_budget::GPU_STAGE_PREFIX_BYTES != 0 { return false; }
+    let mut cache = stage_prefix::Cache::default();
+    let headroom = r.vita_cache_headroom().unwrap();
+    for shift in 0..16 {
+        let mut frame = stage_prefix_frame(r, shift as f32);
+        let original = frame.iter().map(Quad::render_key).collect::<Vec<_>>();
+        let mut enc = r.encoder();
+        assert!(!cache.apply(r, &mut enc, stage, [0.,0.,0.,1.], &mut frame));
+        assert_eq!(cache.bytes(), 0);
+        assert!(enc.commands.is_empty());
+        assert_eq!(frame.iter().map(Quad::render_key).collect::<Vec<_>>(), original);
+    }
+    assert_eq!(r.vita_cache_headroom().unwrap(), headroom);
+    true
+}
+
 #[test]
 fn stage_prefix_build_and_hit_preserve_clear_and_destination_dependent_suffix_order() {
     let _options = OptimizationScope::set(knife_perf::optimizations::PS_FETCH);
     let (mut r, control) = setup();
     control.borrow_mut().shader_capabilities = (1 << 20) | (1 << 21) | (1 << 25);
     let stage = r.create_scene_target(CANVAS_W, CANVAS_H, "prefix stage");
+    if verify_disabled_prefix(&mut r, &stage) { return; }
     let clear = [0.2, 0.3, 0.4, 1.0];
     let mut cache = stage_prefix::Cache::default();
     let mut first = stage_prefix_frame(&r, 0.);
@@ -2199,6 +3143,7 @@ fn stage_prefix_cached_version_source_generation_and_clear_changes_invalidate() 
     let (mut r, control) = setup();
     control.borrow_mut().shader_capabilities = 1 << 21;
     let stage = r.create_scene_target(CANVAS_W, CANVAS_H, "prefix invalidation stage");
+    if verify_disabled_prefix(&mut r, &stage) { return; }
     let mut cache = stage_prefix::Cache::default();
     let clear = [0., 0., 0., 1.];
     for shift in [0., 1.] {
@@ -2267,6 +3212,7 @@ fn stage_prefix_pressure_bypass_and_trim_keep_recorded_texture_ownership_safe() 
     let (mut r, control) = setup();
     control.borrow_mut().shader_capabilities = (1 << 20) | (1 << 21) | (1 << 25);
     let stage = r.create_scene_target(CANVAS_W, CANVAS_H, "prefix pressure stage");
+    if verify_disabled_prefix(&mut r, &stage) { return; }
     let mut cache = stage_prefix::Cache::default();
     let mut first = stage_prefix_frame(&r, 0.);
     let mut first_enc = r.encoder();
@@ -2294,7 +3240,7 @@ fn stage_prefix_pressure_bypass_and_trim_keep_recorded_texture_ownership_safe() 
 }
 
 #[test]
-fn optional_gpu_cache_admission_reclaims_only_cold_unpinned_residency_with_one_mib_spare() {
+fn optional_gpu_cache_admission_preserves_the_profile_spare_and_pinned_residency() {
     let _options = OptimizationScope::set(knife_perf::optimizations::PS_FETCH);
     let (mut r, control) = setup();
     let stage = r.create_scene_target(CANVAS_W, CANVAS_H, "optional admission stage");
@@ -2309,7 +3255,7 @@ fn optional_gpu_cache_admission_reclaims_only_cold_unpinned_residency_with_one_m
     r.try_draw(&mut enc,&stage,None,&[Quad::rect(images[2].clone(),full,[1.;4])]).unwrap();
     let upcoming=[Quad::rect(images[1].clone(),full,[1.;4])];
     let available=r.vita_cache_headroom().unwrap();
-    control.borrow_mut().external_cdram_bytes=available-1024*1024;
+    control.borrow_mut().external_cdram_bytes=available-knife_perf::memory_budget::GPU_CACHE_SPARE_BYTES;
     let charge=r.vita_target_allocation_bytes(&stage).unwrap();
     assert!(r.vita_prepare_cache_allocation(&enc,&upcoming,charge).unwrap());
     for source in &images[..3] { assert!(source.native.resident_id().is_ok()); }
@@ -2341,8 +3287,9 @@ fn quantized_graph(commands:&[Command], state:&mut HashMap<usize,QuantizedSurfac
                 if let Some(clear)=clear {state.insert(id,QuantizedSurface::Clear(clear.map(f32::to_bits)));}
             }
             Command::End=>target=None,
+            Command::GroupCut(_)=>{},
             Command::Copy {..}=>panic!("eligible native-fetch path must need no snapshot copies"),
-            Command::Draw {vertices,shader,blend,textures,params}=>{
+            Command::Draw {vertices,shader,blend,textures,params,..}=>{
                 let id=target.expect("draw owns an open target");
                 let inputs=textures.each_ref().map(|t|t.as_ref().map(|t|{
                     let id=Rc::as_ptr(t)as usize;
@@ -2420,6 +3367,14 @@ fn retained_group_batch_preserves_every_rgba8_node_and_dynamic_pair_while_reduci
         quantized_graph(&old.commands,&mut old_state);
         let mut new=r.encoder();
         let frame=group_batch_frame(&r,phase);
+        if knife_perf::memory_budget::GPU_GROUP_ENTRIES < 4 {
+            let headroom = r.vita_cache_headroom().unwrap();
+            assert!(!group_batch::render(&mut r, &mut new, &stage, &mut pair,
+                &scratch, &mut cache, [0.,0.,0.,1.], frame, |_,_| {}));
+            assert!(new.commands.is_empty(), "budget rejection precedes all recording");
+            assert_eq!(r.vita_cache_headroom().unwrap(), headroom);
+            continue;
+        }
         assert!(group_batch::render(&mut r,&mut new,&stage,&mut pair,&scratch,&mut cache,[0.,0.,0.,1.],frame,|_,_|{}));
         assert_eq!(r.vita_target_passes(&new,&stage).unwrap(),1);
         let old_draws=old.commands.iter().filter(|c|matches!(c,Command::Draw {..})).count();
@@ -2464,6 +3419,25 @@ fn retained_group_batch_rejects_alias_inheritance_tail_and_admission_before_prod
 }
 
 #[test]
+fn retained_group_batch_reports_the_specific_rejection_reason() {
+    let _options=OptimizationScope::set(knife_perf::optimizations::GROUP_FUSED|knife_perf::optimizations::PS_FETCH);
+    knife_perf::set_enabled(true);
+    let (mut r,control)=setup();control.borrow_mut().shader_capabilities=(1<<15)|(1<<19)|(1<<23);
+    let stage=r.create_scene_target(CANVAS_W,CANVAS_H,"reason stage");
+    let scratch=r.create_scene_target(CANVAS_W,CANVAS_H,"reason scratch");
+    let mut pair=["reason pixel","reason mask"].map(|s|r.create_scene_target(CANVAS_W,CANVAS_H,s));
+    let mut frame=group_batch_frame(&r,0.);
+    if let group_batch::Draw::Pixel {clear,..}=&mut frame[1] {*clear=false;}
+    let before=knife_perf::get(knife_perf::Metric::GroupBatchRejectStructure);
+    let mut enc=r.encoder();
+    assert!(!group_batch::render(&mut r,&mut enc,&stage,&mut pair,&scratch,
+        &mut group_cache::Cache::default(),[0.,0.,0.,1.],frame,|_,_|{}));
+    let delta=knife_perf::get(knife_perf::Metric::GroupBatchRejectStructure).delta(before);
+    assert_eq!(delta.calls,1);
+    knife_perf::set_enabled(false);
+}
+
+#[test]
 fn plain_ps_source_rejects_every_effect_that_the_entry_omits() {
     let (r, _) = setup();
     let original = Quad::rect(r.white.clone(), [0., 0., 2., 2.], [0.3, 0.6, 0.9, 0.5]);
@@ -2498,14 +3472,16 @@ fn scene_plan_contains_all_unique_draw_inputs_and_copy_source() {
     let aux = r.create_target(2, 2, "planned aux");
     let mut encoder = r.encoder();
     encoder.commands.push(Command::Begin { target: dst.tex.native.clone(), clear: None });
-    encoder.commands.push(Command::Draw { vertices: vec![Vertex { pos: [0.0; 2], uv: [0.0; 2], color: [1.0; 4], haze: [[0.0; 4]; 2], soft: [[0.0; 4]; 3] }; 6], shader: EffectShader::Sprite,
+    encoder.commands.push(Command::Draw { work: executed_work::DrawWork::pending(), vertices: vec![Vertex { pos: [0.0; 2], uv: [0.0; 2], color: [1.0; 4], haze: [[0.0; 4]; 2], soft: [[0.0; 4]; 3] }; 6], shader: EffectShader::Sprite,
         blend: EffectBlend::Alpha, textures: [Some(src.tex.native.clone()), Some(aux.tex.native.clone()), Some(src.tex.native.clone()), None], params: [0.0; 8] });
     encoder.commands.push(Command::End);
     encoder.commands.push(Command::Copy { src: dst.tex.native.clone(), dst: src.tex.native.clone(), metric: Metric::CopyPs });
     let expected_dst = dst.tex.native.resident_id().unwrap().0;
     let expected_src = src.tex.native.resident_id().unwrap().0;
     let expected_aux = aux.tex.native.resident_id().unwrap().0;
-    let mut admission = |operation: &mut dyn FnMut() -> Result<()>| operation();
+    let mut admission = |operation: &mut dyn FnMut() -> Result<()>, reason| {
+        if reason == FrameAdmissionReason::AllocationRetry { Ok(false) } else { operation().map(|_| true) }
+    };
     execute_with_admission(&r.device, &encoder.commands, &mut admission).unwrap();
     let c = control.borrow();
     assert_eq!(c.scene_plans[c.scene_plans.len()-2], (Some(expected_dst), vec![expected_src, expected_aux], 0));
@@ -2558,9 +3534,9 @@ fn indexed_gxt_registration_is_io_free_and_first_use_checks_full_source() {
 
 // Actual facade routes use the process-wide feature selection. Run this suite
 // with --test-threads=1; restore even when an assertion unwinds.
-struct OptimizationScope(u32);
+struct OptimizationScope(u64);
 impl OptimizationScope {
-    fn set(mask: u32) -> Self {
+    fn set(mask: u64) -> Self {
         let previous = knife_perf::optimizations::mask();
         knife_perf::optimizations::set(mask);
         Self(previous)

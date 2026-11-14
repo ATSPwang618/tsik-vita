@@ -1,0 +1,237 @@
+{
+  "entries": [
+    {
+      "index": 0,
+      "entry": "CONF_PARTS_JA.NXGZ",
+      "bytes": 5337088,
+      "envelope_bytes": 5335152,
+      "members": 20,
+      "member_digest": "024154660d9978e1d8a5831b02559d6834c99af13b4ac8ee899fe0706d304eb3"
+    },
+    {
+      "index": 2,
+      "entry": "CONF_PARTS_ZC.NXGZ",
+      "bytes": 6449152,
+      "envelope_bytes": 6447360,
+      "members": 20,
+      "member_digest": "6ec999e3f32b088fc2a2d98c85a2f41dcf6b68fc83f3c79937d5a5f085de28bf"
+    },
+    {
+      "index": 4,
+      "entry": "DISP_PARTS_JA.NXGZ",
+      "bytes": 19027968,
+      "envelope_bytes": 19027246,
+      "members": 73,
+      "member_digest": "46c8b9f2367b0afeac1bdb17170635528877decd7b89fc73738e3855dc5cbeea"
+    },
+    {
+      "index": 6,
+      "entry": "DISP_PARTS_ZC.NXGZ",
+      "bytes": 18817024,
+      "envelope_bytes": 18816902,
+      "members": 73,
+      "member_digest": "f3a7779ecbd4785701f332ae47e465a7eb6c96e19c6c64d38d30ba00b83516d8"
+    },
+    {
+      "index": 8,
+      "entry": "MENU_PARTS_JA.NXGZ",
+      "bytes": 7106560,
+      "envelope_bytes": 7104866,
+      "members": 20,
+      "member_digest": "2c2f472cf62fe87c913278326f688a7dd635cf89346b9759f1c5d3f9b4426c5f"
+    },
+    {
+      "index": 10,
+      "entry": "MENU_PARTS_ZC.NXGZ",
+      "bytes": 7106560,
+      "envelope_bytes": 7104673,
+      "members": 20,
+      "member_digest": "310bf8a496d26bbc375f88f4c32821298d0d4eeb1c3c50df885852721211c145"
+    },
+    {
+      "index": 12,
+      "entry": "MODEPNL_PARTS_JA.NXGZ",
+      "bytes": 157696,
+      "envelope_bytes": 156832,
+      "members": 2,
+      "member_digest": "6c22a305aa4ffce2b1a3f2e4b1c43aa9a20de21b59967c26fc62e9e9c3b7481c"
+    },
+    {
+      "index": 14,
+      "entry": "MODEPNL_PARTS_ZC.NXGZ",
+      "bytes": 157696,
+      "envelope_bytes": 156832,
+      "members": 2,
+      "member_digest": "6c22a305aa4ffce2b1a3f2e4b1c43aa9a20de21b59967c26fc62e9e9c3b7481c"
+    },
+    {
+      "index": 16,
+      "entry": "SAVE_PARTS_JA.NXGZ",
+      "bytes": 3467264,
+      "envelope_bytes": 3466036,
+      "members": 11,
+      "member_digest": "3b5e056a40a29b2a0b4c50b25b5094ef5b81b0966ea96d7d0fdc92edf9d0161c"
+    },
+    {
+      "index": 18,
+      "entry": "SAVE_PARTS_ZC.NXGZ",
+      "bytes": 3469312,
+      "envelope_bytes": 3469129,
+      "members": 11,
+      "member_digest": "8a0ced55378a23a9c7b85b75ec7384fc81bf066390270087b5485395393cbe5a"
+    },
+    {
+      "index": 20,
+      "entry": "TITLE_PARTS_JA.NXGZ",
+      "bytes": 5050368,
+      "envelope_bytes": 5049289,
+      "members": 15,
+      "member_digest": "dfb12c44e10b5bf381ccc2408721e5bedf8f5ece4c01da02e7b8cf4dffd82c83"
+    },
+    {
+      "index": 22,
+      "entry": "TITLE_PARTS_ZC.NXGZ",
+      "bytes": 5056512,
+      "envelope_bytes": 5055311,
+      "members": 15,
+      "member_digest": "3c2c083fb76f20464bc2918ffaa48c732c9c49bbc736674462863c88997f5344"
+    },
+    {
+      "index": 38,
+      "entry": "BORDER_PARTS.NXGZ",
+      "bytes": 247808,
+      "envelope_bytes": 247716,
+      "members": 18,
+      "member_digest": "8b56f0a5510ad001fbf317a5a5cd455dc1fd0a78ec4cb46fe2ba64ef9b255f24"
+    },
+    {
+      "index": 39,
+      "entry": "NOISE_PARTS.NXZ",
+      "bytes": 2881536,
+      "envelope_bytes": 2880518,
+      "members": 4,
+      "member_digest": "700b0382a6c92e0e9c078530bffea547d0dc18e09b6ae449047bd29fe7a4e9da"
+    }
+  ],
+  "members_verified": 304,
+  "largest_member_bytes": 2097248,
+  "direct_reads": true,
+  "image_bytes_unchanged": true,
+  "schema": "knife-ui-direct-ranges-v1",
+  "source_manifest_sha256": "0c4188c923f744870d660a384e0c55f59f1d3e3d8997e9baf6150a5eb7e0fc75",
+  "manifest_sha256": "58a86ee9913545d9f0000ac8fd3ae6907442ed1d305ad8aff14d4e0cbdbb495d",
+  "changed_entries": [
+    {
+      "index": 0,
+      "entry": "CONF_PARTS_JA.NXGZ",
+      "before_bytes": 1488896,
+      "after_bytes": 5337088,
+      "members": 20,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 2,
+      "entry": "CONF_PARTS_ZC.NXGZ",
+      "before_bytes": 1312768,
+      "after_bytes": 6449152,
+      "members": 20,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 4,
+      "entry": "DISP_PARTS_JA.NXGZ",
+      "before_bytes": 2615296,
+      "after_bytes": 19027968,
+      "members": 73,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 6,
+      "entry": "DISP_PARTS_ZC.NXGZ",
+      "before_bytes": 2641920,
+      "after_bytes": 18817024,
+      "members": 73,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 8,
+      "entry": "MENU_PARTS_JA.NXGZ",
+      "before_bytes": 776192,
+      "after_bytes": 7106560,
+      "members": 20,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 10,
+      "entry": "MENU_PARTS_ZC.NXGZ",
+      "before_bytes": 778240,
+      "after_bytes": 7106560,
+      "members": 20,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 12,
+      "entry": "MODEPNL_PARTS_JA.NXGZ",
+      "before_bytes": 114688,
+      "after_bytes": 157696,
+      "members": 2,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 14,
+      "entry": "MODEPNL_PARTS_ZC.NXGZ",
+      "before_bytes": 114688,
+      "after_bytes": 157696,
+      "members": 2,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 16,
+      "entry": "SAVE_PARTS_JA.NXGZ",
+      "before_bytes": 495616,
+      "after_bytes": 3467264,
+      "members": 11,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 18,
+      "entry": "SAVE_PARTS_ZC.NXGZ",
+      "before_bytes": 497664,
+      "after_bytes": 3469312,
+      "members": 11,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 20,
+      "entry": "TITLE_PARTS_JA.NXGZ",
+      "before_bytes": 1214464,
+      "after_bytes": 5050368,
+      "members": 15,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 22,
+      "entry": "TITLE_PARTS_ZC.NXGZ",
+      "before_bytes": 1220608,
+      "after_bytes": 5056512,
+      "members": 15,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 38,
+      "entry": "BORDER_PARTS.NXGZ",
+      "before_bytes": 245760,
+      "after_bytes": 247808,
+      "members": 18,
+      "image_bytes_unchanged": true
+    },
+    {
+      "index": 39,
+      "entry": "NOISE_PARTS.NXZ",
+      "before_bytes": 2338816,
+      "after_bytes": 2881536,
+      "members": 4,
+      "image_bytes_unchanged": true
+    }
+  ]
+}

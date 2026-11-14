@@ -42,6 +42,59 @@ pub enum EffectShader {
     PlainForceAlpha = 26,
     PsChain2 = 27,
     RimTextBatched = 28,
+    PsFetch7 = 29,
+    PsFetch1 = 30,
+    PsFetch6 = 31,
+    PsPlain7 = 48,
+    PsHalf1 = 49, PsHalf6 = 50, PsHalf7 = 51, PsHalf13 = 52,
+    BlurWeights = 53,
+    /// Complete PS source contract, with only the operation dispatcher removed.
+    PsFull1 = 54, PsFull6 = 55, PsFull13 = 56,
+    // Fixed-operation full-material shaders; capability bank 1.
+    PsAll1 = 64,
+    PsAll2 = 65,
+    PsAll3 = 66,
+    PsAll4 = 67,
+    PsAll5 = 68,
+    PsAll6 = 69,
+    PsAll7 = 70,
+    PsAll8 = 71,
+    PsAll9 = 72,
+    PsAll10 = 73,
+    PsAll11 = 74,
+    PsAll12 = 75,
+    PsAll13 = 76,
+    PsAll14 = 77,
+    PsAll15 = 78,
+    PsAll16 = 79,
+    PsAll17 = 80,
+    PsAll18 = 81,
+    PsAll19 = 82,
+    PsAll20 = 83,
+    PsAll21 = 84,
+    PsAll22 = 85,
+    PsAll23 = 86,
+    PsAll24 = 87,
+    PsMaterial88 = 88,
+    PsMaterial89 = 89,
+    PsMaterial90 = 90,
+    PsMaterial91 = 91,
+    PsMaterial92 = 92,
+    PsMaterial93 = 93,
+    PsMaterial94 = 94,
+    PsMaterial95 = 95,
+    PsMaterial96 = 96,
+    PsMaterial97 = 97,
+    PsMaterial98 = 98,
+    PsMaterial99 = 99,
+    PsMaterial100 = 100,
+    PsMaterial101 = 101,
+    PsMaterial102 = 102,
+    PsMaterial103 = 103,
+    PsMaterial104 = 104,
+    PsGroup6 = 105,
+    PsGroup8 = 106,
+    PsGroup14 = 107,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EffectBlend {
@@ -109,18 +162,27 @@ pub enum Event {
 #[derive(Default)]
 pub struct Trace {
     pub events: Vec<Event>,
+    pub blur_weight_uploads: Vec<(f32, usize, Vec<f32>)>,
     pub scene_plans: Vec<(Option<usize>, Vec<usize>, u32)>,
     pub fail_next_draw: bool,
+    pub fail_next_begin_batch: bool,
     /// Explicit runtime compiler/patch capabilities; unavailable by default.
-    pub shader_capabilities: u32,
+    pub shader_capabilities: u64,
+    pub shader_capabilities_high: u64,
     pub wrong_readback_length: bool,
     pub active: Option<usize>,
     /// Optional native allocation ceiling, including ordinary targets/fonts.
     pub cdram_limit: Option<usize>,
     /// Memory owned by another native subsystem, outside this recorder.
     pub external_cdram_bytes: usize,
+    /// A stale free-memory observation, independent of real allocation capacity.
+    pub reported_cdram_free: Option<usize>,
     pub fail_next_retirement: bool,
     pub fail_next_compressed_create: bool,
+    /// Driver allocation failures despite a successful free-memory query.
+    pub fail_texture_allocations: usize,
+    pub texture_allocation_attempts: usize,
+    pub pressure_waits: usize,
     pub fail_next_seal: bool,
     /// Simulate physical-page pressure despite a successful free-byte query.
     pub reservation_blocked_by: Option<usize>,
@@ -146,6 +208,8 @@ pub struct Gxm {
     next_id: usize,
     /// Last barrier decision, so tests can assert the model runs.
     pub last_finish_before: bool,
+    last_texture_allocation_failed: bool,
+    blur_weights: knife_render_api::experiments::BlurWeightCache,
 }
 
 impl Gxm {
@@ -157,12 +221,36 @@ impl Gxm {
         }
         let blocked = control.reservation_blocked_by.is_some_and(|id| self.textures.contains_key(&id));
         drop(control);
-        Ok(!blocked && bytes <= self.available_cdram()?)
+        Ok(!blocked && bytes <= self.actual_cdram_available()?)
     }
-    pub fn begin_batch(&mut self, _basic_quads: usize, _effect_vertices: usize) -> Result<(), String> { Ok(()) }
-    pub fn reclaim_retired(&mut self, _wait: bool) -> Result<(), String> { Ok(()) }
+    pub fn begin_batch(&mut self, _basic_quads: usize, _effect_vertices: usize) -> Result<(), String> {
+        if std::mem::take(&mut self.control.borrow_mut().fail_next_begin_batch) {
+            return Err("injected native batch preparation failure".into());
+        }
+        Ok(())
+    }
+    pub fn reclaim_retired(&mut self, wait: bool) -> Result<(), String> {
+        if wait { self.control.borrow_mut().pressure_waits += 1; }
+        Ok(())
+    }
+    pub fn texture_allocation_failed(&self) -> bool { self.last_texture_allocation_failed }
+    fn allocate_texture(&mut self, bytes: usize) -> Result<(), String> {
+        self.control.borrow_mut().texture_allocation_attempts += 1;
+        if bytes > self.actual_cdram_available()? {
+            self.last_texture_allocation_failed = true;
+            return Err("mock native CDRAM allocation budget exceeded".into());
+        }
+        let mut control = self.control.borrow_mut();
+        if control.fail_texture_allocations != 0 {
+            control.fail_texture_allocations -= 1;
+            self.last_texture_allocation_failed = true;
+            return Err("injected native CDRAM allocation failure".into());
+        }
+        Ok(())
+    }
     pub fn texture_charge(bytes: u32) -> Result<u32, String> {
-        let granule = if knife_perf::optimizations::enabled(knife_perf::optimizations::TEXTURE_POOL) { 64 } else { 256 * 1024 };
+        let granule = if knife_perf::optimizations::enabled(knife_perf::optimizations::TEXTURE_POOL)
+            && bytes < 256 * 1024 { 64 } else { 256 * 1024 };
         bytes.checked_add(granule - 1).map(|v| v & !(granule - 1)).ok_or("texture charge overflow".into())
     }
     pub fn plan_scene(&mut self, target: Option<&TextureId>, reads: &[TextureId], kind: u32) -> Result<(), String> {
@@ -170,21 +258,32 @@ impl Gxm {
         Ok(())
     }
     pub fn shader_available(&self, shader: u32) -> Result<bool, String> {
-        Ok(shader < 32 && self.control.borrow().shader_capabilities & (1u32 << shader) != 0)
+        let control=self.control.borrow();
+        Ok(if shader<64 {control.shader_capabilities & (1u64<<shader)!=0}
+            else if shader<128 {control.shader_capabilities_high & (1u64<<(shader-64))!=0}
+            else {false})
     }
     pub fn chain_pair_available(&self, first: u32, second: u32) -> Result<bool, String> {
         let ops = [2, 11, 13, 19];
-        Ok(self.shader_available(27)? && ops.contains(&first) && ops.contains(&second))
+        let op7 = first == 7 && second == 7
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_CHAIN_OP7)
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_PLAIN_OP7)
+            && self.shader_available(57)?;
+        Ok(self.shader_available(27)? && (op7 || (ops.contains(&first) && ops.contains(&second))))
     }
     pub fn live_render_targets(&self) -> usize {
         self.textures.values().filter(|texture| texture.target).count()
     }
-    pub fn available_cdram(&self) -> Result<usize, String> {
+    pub fn actual_cdram_available(&self) -> Result<usize, String> {
         let control = self.control.borrow();
         let used: usize = self.textures.values().map(|t| t.allocation_bytes).sum();
         control.cdram_limit.unwrap_or(48 * 1024 * 1024)
             .checked_sub(used + control.external_cdram_bytes)
             .ok_or_else(|| "mock CDRAM accounting exceeds native limit".into())
+    }
+    pub fn available_cdram(&self) -> Result<usize, String> {
+        let actual = self.actual_cdram_available()?;
+        Ok(self.control.borrow().reported_cdram_free.map_or(actual, |reported| reported.min(actual)))
     }
     pub fn new() -> Result<Self, String> {
         Ok(Self {
@@ -192,6 +291,8 @@ impl Gxm {
             textures: HashMap::new(),
             next_id: 0,
             last_finish_before: true,
+            last_texture_allocation_failed: false,
+            blur_weights: knife_render_api::experiments::BlurWeightCache::default(),
         })
     }
     #[allow(clippy::too_many_arguments)]
@@ -206,6 +307,7 @@ impl Gxm {
         linear: bool,
         render_target: bool,
     ) -> Result<TextureId, String> {
+        self.last_texture_allocation_failed = false;
         if width == 0 || width > 2048 || height == 0 || height > 2048 {
             return Err("mock texture dimensions".into());
         }
@@ -218,9 +320,7 @@ impl Gxm {
         let bytes=if indexed {super::lossless_pixels::indexed_bytes(width,height).unwrap()}
             else {((width+7)&!7)*height*bpp};
         let charge = Self::texture_charge(bytes)? as usize;
-        if charge > self.available_cdram()? {
-            return Err("mock native CDRAM allocation budget exceeded".into());
-        }
+        self.allocate_texture(charge)?;
         if render_target && self.control.borrow().render_target_limit.is_some_and(|limit|
             self.textures.values().filter(|texture| texture.target).count() >= limit) {
             return Err("mock native render-target budget exceeded".into());
@@ -268,12 +368,11 @@ impl Gxm {
         Ok(TextureId(id))
     }
     pub fn create_gxt_texture(&mut self, file: &[u8], srgb: bool, linear: bool) -> Result<TextureId, String> {
+        self.last_texture_allocation_failed = false;
         let gxt = GxtTexture::parse(file).map_err(|e| e.to_string())?;
         let payload_bytes = gxt.data.len();
         let allocation_bytes = Self::texture_charge(u32::try_from(payload_bytes).map_err(|_| "GXT allocation overflow")?)? as usize;
-        if allocation_bytes > self.available_cdram()? {
-            return Err("mock compressed CDRAM allocation budget exceeded".into());
-        }
+        self.allocate_texture(allocation_bytes)?;
         if std::mem::take(&mut self.control.borrow_mut().fail_next_compressed_create) {
             return Err("injected native compressed create failure".into());
         }
@@ -373,6 +472,18 @@ impl Gxm {
         textures: [Option<&TextureId>; 4],
         params: [f32; 8],
     ) -> Result<(), String> {
+        if shader == EffectShader::BlurWeights {
+            let n = params[3];
+            if !n.is_finite() || n < 0.0 || n > 16.0 || n.trunc() != n {
+                return Err("mock blur weight draw exceeds bounded kernel".into());
+            }
+            let sigma = params[2].max(0.01);
+            let knife_render_api::experiments::BlurWeightResult::Cached(weights) =
+                self.blur_weights.get_or_compute(sigma, n as usize) else {
+                    return Err("mock invalid blur weight group".into());
+                };
+            self.control.borrow_mut().blur_weight_uploads.push((sigma, n as usize, weights.to_vec()));
+        }
         let mut control = self.control.borrow_mut();
         let target = control.active.ok_or("mock draw outside pass")?;
         if control.fail_next_draw {
@@ -400,8 +511,41 @@ impl Gxm {
         }) {
             return Err("mock per-quad uniforms differ".into());
         }
-        if matches!(shader, EffectShader::PlainSprite | EffectShader::PsPlain19 | EffectShader::PsFetch2 | EffectShader::PlainForceAlpha) {
-            if control.shader_capabilities & (1u32 << shader as u32) == 0 {
+        if (88..=107).contains(&(shader as u32)) {
+            let id=shader as usize;
+            let op=[1.,1.,6.,6.,7.,7.,13.,13.,1.,6.,7.,13.,3.,4.,5.,11.,14.,6.,8.,14.][id-88];
+            if control.shader_capabilities_high & (1u64 << (id-64))==0
+                || !knife_perf::optimizations::enabled(if id>=105 {knife_perf::optimizations::PS_GROUP_MATERIAL} else {knife_perf::optimizations::PS_MATERIAL_VARIANTS})
+                || blend!=EffectBlend::Opaque || params[0]!=op || params[4]>=0. || params[5]!=0. || params[7]!=if id>=105 {1.} else {0.}
+                || vertices.iter().any(|v| v.soft.iter().flatten().any(|x|*x!=0.)
+                    || (!(96..=99).contains(&id) && v.haze.iter().flatten().any(|x|*x!=0.))) {
+                return Err("mock material variant contract".into());
+            }
+            if id>=105 && (params[1]!=0. || params[6]!=0.) {return Err("mock group material contract".into());}
+            if id<96 && (params[1]!=if id%2==0 {1.} else {0.}
+                || params[6]!=if id%2==0 {0.} else {1.}) { return Err("mock fixed shade contract".into()); }
+        }
+        if (64..=87).contains(&(shader as u32)) {
+            if control.shader_capabilities_high & (1u64 << (shader as u32-64))==0 {return Err("mock unavailable all-operation shader".into());}
+            let op=(shader as u32-63) as f32;
+            if blend!=EffectBlend::Opaque || params[0]!=op || params[2]<=0. || params[3]<=0.
+                || ![0.,1.].contains(&params[1]) || ![0.,1.].contains(&params[6])
+                || ![0.,1.].contains(&params[7]) {return Err("mock all-operation PS ABI".into());}
+        }
+        if matches!(shader,EffectShader::PsFetch7|EffectShader::PsFull1|EffectShader::PsFull6|EffectShader::PsFull13) {
+            if control.shader_capabilities & (1u64 << shader as u32) == 0 {
+                return Err("mock unavailable PS7 shader".into());
+            }
+            let op = match shader { EffectShader::PsFull1=>1., EffectShader::PsFull6=>6.,
+                EffectShader::PsFull13=>13., _=>7. };
+            if blend != EffectBlend::Opaque || params[0] != op
+                || (params[1] != 0.0 && params[1] != 1.0) || params[2] <= 0.0 || params[3] <= 0.0
+                || (params[6] != 0.0 && params[6] != 1.0) || (params[7] != 0.0 && params[7] != 1.0) {
+                return Err("mock full PS7 ABI".into());
+            }
+        }
+        if matches!(shader, EffectShader::PlainSprite | EffectShader::PsPlain19 | EffectShader::PsFetch2 | EffectShader::PlainForceAlpha | EffectShader::PsFetch1 | EffectShader::PsFetch6 | EffectShader::PsPlain7) {
+            if control.shader_capabilities & (1u64 << shader as u32) == 0 {
                 return Err("mock unavailable plain shader".into());
             }
             if vertices.iter().any(|v| v.haze.iter().flatten().chain(v.soft.iter().flatten()).any(|x| *x != 0.0)) {
@@ -419,6 +563,15 @@ impl Gxm {
                 || params[1] != 0.0 || params[2] <= 0.0 || params[3] <= 0.0 || params[4] >= 0.0
                 || params[6] != 0.0 || params[7] != 0.0) {
                 return Err("mock plain PS2 ABI".into());
+            }
+            if matches!(shader, EffectShader::PsFetch1 | EffectShader::PsFetch6 | EffectShader::PsPlain7)
+                && (blend != EffectBlend::Opaque
+                    || params[0] != if shader == EffectShader::PsFetch1 { 1.0 } else if shader == EffectShader::PsPlain7 {7.0} else { 6.0 }
+                    || (params[1] != 0.0 && params[1] != 1.0)
+                    || params[2] <= 0.0 || params[3] <= 0.0 || params[4] >= 0.0
+                    || params[5] != 0.0 || (params[6] != 0.0 && params[6] != 1.0)
+                    || params[7] != 0.0) {
+                return Err("mock plain material ABI".into());
             }
         }
         control.events.push(Event::Draw {

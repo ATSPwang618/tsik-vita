@@ -1,0 +1,132 @@
+{
+  "status": "PASS-host-assets-build",
+  "as_of": "2026-11-14",
+  "build_tag": "tsukihime540-original-quality-20261114",
+  "vpk": {
+    "path": "release/knife-vita-tsukihime-540p.vpk",
+    "bytes": 5497769,
+    "sha256": "70aed3f6a863b5d2a443cbc3e70e41114a2d0370ee8725423a838571ce17989c",
+    "eboot_sha256": "a188eaefa12c2508c0fc04173356bc8adb0fa9341cdb4cf6d251302c19d5cf12"
+  },
+  "asset_manifest_sha256": "d1d0a579e784f2864d73a24d67367d10bde1a3d0e9064c22553112a992826bfa",
+  "source_hashes_verified": 361,
+  "package_files_verified": 20,
+  "package_crc_verified": true,
+  "livearea_source_bytes_verified": true,
+  "elf32_arm_verified": true,
+  "engine_scope": "Same engine baseline; regenerated asset identities only",
+  "fresh_tests": {
+    "reconstruction": 9,
+    "image_export": 5,
+    "ui_ranges": 7
+  },
+  "runtime_validation": {
+    "status": "PASS",
+    "scope": "offline hashes + production PNG/JPEG decode + bounded GXT metadata",
+    "hardware_verified": false,
+    "asset_manifest_sha256": "d1d0a579e784f2864d73a24d67367d10bde1a3d0e9064c22553112a992826bfa",
+    "files": 16764,
+    "bytes": 2503301672,
+    "archives": {
+      "w_allpac": 29267,
+      "w_allpaccg": 1521,
+      "w_allpacml": 344,
+      "w_allui": 48,
+      "allpachd": 14765,
+      "parts": 6
+    },
+    "counts": {
+      "stable_story_images": 23177,
+      "stable_story_max_rgba_page_bytes": 524288,
+      "grade_expands_native_storage": 18789,
+      "codec_9": 23113,
+      "codec_7": 189,
+      "native_decodes": 813,
+      "native_rgba_bytes": 490336592,
+      "codec_2": 321,
+      "language_images": 303
+    },
+    "runtime_layout_maxima": {
+      "rgba_bytes": {
+        "bytes": 4112704,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "rgba_pitch_bytes": {
+        "bytes": 4135680,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "rgba_new_page_bytes": {
+        "bytes": 4194304,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "native_new_page_bytes": {
+        "bytes": 3932160,
+        "archive": "w_allui",
+        "index": 28,
+        "entry": "SELECT_PARTS_JA.NXGZ",
+        "member": "altermenu_lensflare",
+        "physical": [
+          960,
+          960
+        ],
+        "strips": 1
+      }
+    },
+    "device_failure_images": [
+      {
+        "archive": "w_allpac",
+        "index": 2685,
+        "entry": "AOK_A_21_00_N01_03_03.NXGZ",
+        "logical": [
+          2591,
+          2582
+        ],
+        "selected_physical": [
+          360,
+          359
+        ],
+        "rgba_bytes": 516960,
+        "rgba_pitch_bytes": 516960,
+        "rgba_pool_slice_bytes": 516992,
+        "rgba_new_page_bytes": 524288,
+        "native_new_page_bytes": 262144
+      }
+    ],
+    "unique_selected_layouts": 3606,
+    "decoder_sha256": "43f291f2fecfad4eacc471f88dc68f73940ed64def62160c4668cfcc6bd6a3be"
+  },
+  "editable_validation": {
+    "status": "PASS",
+    "files": 31624,
+    "bytes": 1921970347,
+    "source_manifest_sha256": "d1d0a579e784f2864d73a24d67367d10bde1a3d0e9064c22553112a992826bfa"
+  },
+  "historical_engine_tests": "mofa-sync-validation-20261113.json (not re-run in this asset-only change)",
+  "hardware_verified": false,
+  "gpu_timing_verified": false,
+  "gpu_pixel_equivalence_verified": false
+}

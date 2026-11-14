@@ -4,7 +4,7 @@
 
 A **PlayStation Vita / PS TV** engine port of *Tsukihime -A piece of blue glass moon-*, based on [AuroraWright/knife](https://github.com/AuroraWright/knife) 0.9.4 and the Vita work in [mofa-vita](https://github.com/ATSPwang618/mofa-vita). It uses Rust game logic and a native GXM renderer targeting **32-bit ARMv7**.
 
-The scene and composite canvas is **960×540**, displayed on a **960×544** screen. The current build combines the stable asset pack with fully offline shaders. **Implemented optimizations are enabled by default; no TXT switch files are required.** Individual paths still depend on memory budgets, draw conditions and driver support.
+The scene and composite canvas is **960×540**, displayed on a **960×544** screen. The current build combines the stable asset pack with fully offline shaders. **The latest mofa-derived hardware-test optimization preset is enabled by default; no TXT switch files are required.** Individual paths still depend on memory budgets, draw conditions and driver support.
 
 > This source repository does not include game data, original fonts or a VPK. Supply legally obtained, matching assets. ARM builds and scoped host tests have passed; the current build has not completed a full device playthrough or GPU performance measurement.
 
@@ -32,7 +32,7 @@ Player-provided PS Vita screenshots from October 31, 2026. They predate the curr
 
 | Area | Current implementation |
 | --- | --- |
-| Offline effects | 109 embedded GXM programs, including 63 state-specific variants; no runtime shader compiler or disk shader cache |
+| Offline effects | 166 embedded GXM programs, including 63 state-specific variants; no runtime shader compiler or disk shader cache |
 | Pixel work | Specialized image, text, blur and 24 blend-operation paths remove unnecessary branches while retaining generic fallbacks |
 | Story memory | All 23,177 story image entries audited; 15,901 downsampled; worst-case RGBA storage including row pitch capped at 512 KiB per selected image |
 | Lossless upload storage | Eligible immutable RGBA images use exact P8 palettes or RGB24, including transparent and semitransparent palettes; native GXT remains compressed |
@@ -40,9 +40,11 @@ Player-provided PS Vita screenshots from October 31, 2026. They predate the curr
 | Stable budgets | Text and group caches capped at 4 MiB each; optional target rotation and static-prefix budgets set to zero; optional ownership released before image changes |
 | UI and I/O fixes | Wide/tall UI atlas admission, music fonts, CG loading and paged thumbnails; SDK large-file I/O while keeping the executable ARM32 |
 
-**Story image downsampling sacrifices detail.** UI, fonts and paged CG thumbnails are not uniformly reduced with story images. P8 / RGB24 upload preserves its input pixels; this does not make the entire asset pipeline lossless. The [optimization catalog](doc/optimizations.md) documents all 29 switches, boundaries and supporting evidence in Chinese.
+**Story image downsampling sacrifices detail.** UI, fonts and paged CG thumbnails are not uniformly reduced with story images. P8 / RGB24 upload preserves its input pixels; this does not make the entire asset pipeline lossless. The [optimization catalog](doc/optimizations.md) documents all 44 switches, boundaries and supporting evidence in Chinese.
 
 ## Installation
+
+**Upgrading from the November 14 original-quality pack:** install the new VPK and replace `w_allpac.mrg`, `w_allpac.hed`, `w_allpaccg.mrg`, `w_allpaccg.hed`, and `vita-540p-assets.json`. For older or unknown packs, copy the complete matching assets tree and preserve saves.
 
 1. Exit the game completely and install the local `release/knife-vita-tsukihime-540p.vpk` with VitaShell.
 2. Copy the matching `dist/TSUKIHIME-RE/assets/` tree to `ux0:data/TSUKIHIME-RE/assets/` without adding an extra directory level.
@@ -84,15 +86,19 @@ For failures, retain the filename, story position, language, screenshot and reso
 
 | Item | Value |
 | --- | --- |
-| Build tag | `tsukihime540-offline-shaders-20261106` |
-| VPK size | 5,385,822 bytes, approximately 5.14 MiB |
+| Build tag | `tsukihime540-display-tier-20261114` |
+| VPK size | 5,500,217 bytes, approximately 5.25 MiB |
 | TITLE ID / APP_VER | `KNIF00541` / `00.01` |
 | Target | `armv7-sony-vita-newlibeabihf`, ELF32 ARM |
-| Assets | 16,764 data files plus manifest, approximately 2.26 GiB |
-| Latest shader checks | 4 Python tests; 28 native routing cases / 6,287 checks; 877 input cases / 2,631 checks |
-| Renderer scope | 127 default-configuration tests pass; the stable pressure fixture passes; the full stable configuration still has 5 budget-assumption failures and is not reported as fully passing |
+| Assets | 16,764 data files plus manifest, approximately 3.11 GiB |
+| Historical shader checks | 166 shaders compiled twice with identical bytes; 69 native routing cases / 8,901 checks; 933 input cases / 2,799 checks |
+| Fresh runtime checks | 157 game, 55 core and 208 renderer tests; host checks do not execute the Vita GPU |
 
-Package and asset hashes, dated test results and pending hardware checks are centralized in [validation](doc/validation.md). The November 6, 2026 repository cleanup changes neither the game executable nor its assets and does not rebuild the VPK or publish a Release.
+November 14 display-tier update: 13,775 story/CG images use more of their existing DXT backing area, with unchanged GPU payload size. CPU grading retains the original low-tier bytes. Encoded assets grow and device loading performance remains unverified. [Implementation and limits](doc/display-tier-quality.md). Fresh checks: 157 game, 55 core, 208 renderer and 21 tool tests; no device pixel/FPS acceptance yet.
+
+Package and asset hashes, dated test results and pending hardware checks are centralized in [validation](doc/validation.md). The November 13, 2026 local build integrates the relevant mofa-vita changes. See the [migration record](doc/mofa-sync-20261113.md) for provenance and adaptations. The default `hardware-test` preset includes candidates such as half-color; GPU pixel equivalence, timing and long sessions still require Tsukihime device validation.
+
+Editable images from the current pack are exported to `dist/TSUKIHIME-RE-540p-Compact-image-source/`, grouped by archive with original IDs and dimensions. See the [image-source guide](doc/image-source.md). This editing directory is not needed on the Vita.
 
 ## Development and documentation
 
@@ -109,16 +115,20 @@ On Windows, use `py -3` or `tools/build-vita.ps1 -Variant tsukihime540`. Toolcha
 | Guide | Contents |
 | --- | --- |
 | [Documentation index](doc/README.md) | Technical guide navigation; detailed guides are currently in Chinese |
-| [Optimization catalog](doc/optimizations.md) | All 29 switches, additional optimizations, fixes and limitations |
+| [Optimization catalog](doc/optimizations.md) | All 44 switches, additional optimizations, fixes and limitations |
 | [Architecture](doc/architecture.md) / [Assets](doc/assets.md) | Resource, coordinate, threading and conversion contracts |
 | [Performance](doc/performance.md) / [Shaders](doc/shaders.md) | Defaults, budgets, offline programs and developer A/B procedures |
 | [Validation](doc/validation.md) / [Troubleshooting](doc/troubleshooting.md) | Reproducible evidence and outstanding device checks |
 | [Maintenance](doc/maintenance.md) / [Tools](tools/README.md) | Directory responsibilities, cleanup and dependencies |
 
+The November 13 cleanup is recorded in the [maintenance record](doc/maintenance.md). The current display-tier release requires its matching VPK and assets.
+
 Keep one `dist/` asset tree and the final VPK. Run `python3 tools/clean-project.py` to preview disposable caches; add `--apply` to remove the listed paths. Changes remain local unless the user explicitly requests a push.
+
+See [repository maintenance](doc/maintenance.md) for this cleanup. Manual cleanup is complete: the removed files total approximately 63.11 GiB according to the pre-cleanup inventory; only an empty `knife/target` directory remains. The current VPK and asset identities are unchanged, so no reinstall is needed.
 
 ## Credits and license
 
-Thanks to **@Zarathustra**, **@lisen**, **AuroraWright / knife**, **mofa-vita**, and everyone contributing device tests, screenshots and feedback.
+ **@lisen**, **AuroraWright / knife**, **mofa-vita**, and everyone contributing device tests, screenshots and feedback.
 
 The engine retains the [MPL 2.0](knife/LICENSE); see [UPSTREAM.txt](knife/UPSTREAM.txt) for provenance. Native dependency licenses remain in `knife/vita/vendor/`. Game data, artwork, audio/video, fonts and translations belong to their respective rights holders.

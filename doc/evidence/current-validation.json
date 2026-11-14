@@ -1,53 +1,137 @@
 {
-  "status": "PASS-build-and-scoped-host-checks",
-  "validated_at": "2026-11-06T12:10:53.012633+00:00",
-  "build_tag": "tsukihime540-offline-shaders-20261106",
-  "target": "armv7-sony-vita-newlibeabihf",
+  "status": "PASS-host-assets-build",
+  "as_of": "2026-11-14",
+  "build_tag": "tsukihime540-display-tier-20261114",
   "vpk": {
     "path": "release/knife-vita-tsukihime-540p.vpk",
-    "bytes": 5385822,
-    "sha256": "732a8b147b2d87c3139bffb99db2566745d99cba2bad200c46199fe9c3c9bba9",
-    "eboot_sha256": "aace269b6f74ec345345e6c9477c829bf3559cd0562518f22f5be8f522a5103b"
+    "bytes": 5500217,
+    "sha256": "602b1279da18a09d3d35785c0030357a5161ec469ecaf7204c265458e768359c",
+    "eboot_sha256": "2f5f0e0d40988f80342e011ed8204085abb5f442af505277ed9fea333e74e051"
   },
-  "source_hashes_verified": 332,
+  "asset_manifest_sha256": "88ba4bba039def635cdbb0fe31ceaf5613094498b171e4b47cbd0f5540aa9dfa",
+  "source_hashes_verified": 372,
   "package_files_verified": 20,
   "package_crc_verified": true,
+  "livearea_source_bytes_verified": true,
   "elf32_arm_verified": true,
-  "runtime_compiler_symbols_absent": true,
-  "asset_manifest_sha256": "0c4188c923f744870d660a384e0c55f59f1d3e3d8997e9baf6150a5eb7e0fc75",
-  "assets_modified": false,
-  "offline_shader_programs": 109,
-  "specialized_variants": 63,
+  "engine_scope": "compact display-tier parser and native asset selection; CPU fallback and renderer preserved",
   "fresh_tests": {
-    "offline_inventory_binary_and_cost": 4,
-    "native_copy_routing_cases": 28,
-    "native_copy_routing_checks": 6287,
-    "native_input_cases": 877,
-    "native_input_checks": 2631,
-    "native_input_negative_controls": 5,
-    "renderer_default_assets540": 127,
-    "stable_eighty_layers": 1,
-    "stable_perf": 3
+    "game": 157,
+    "core": 55,
+    "renderer": 208,
+    "display_tier": 7,
+    "image_export": 5,
+    "reconstruction": 9
   },
-  "nonpassing_configuration": {
-    "command": "knife-render full suite with assets-540p,knife-perf/vita-stable",
-    "passed": 122,
-    "failed": 5,
-    "reason": "Existing tests assume enabled stage-prefix/group/spare cache budgets; stable feature disables or reduces these. Default configuration passes all 127; stable pressure case passes separately.",
-    "names": [
-      "optional_gpu_cache_admission_reclaims_only_cold_unpinned_residency_with_one_mib_spare",
-      "retained_group_batch_preserves_every_rgba8_node_and_dynamic_pair_while_reducing_stage_passes",
-      "stage_prefix_build_and_hit_preserve_clear_and_destination_dependent_suffix_order",
-      "stage_prefix_cached_version_source_generation_and_clear_changes_invalidate",
-      "stage_prefix_pressure_bypass_and_trim_keep_recorded_texture_ownership_safe"
-    ]
+  "runtime_validation": {
+    "status": "PASS",
+    "scope": "offline hashes + production PNG/JPEG decode + bounded GXT metadata",
+    "hardware_verified": false,
+    "asset_manifest_sha256": "88ba4bba039def635cdbb0fe31ceaf5613094498b171e4b47cbd0f5540aa9dfa",
+    "files": 16764,
+    "bytes": 3331355176,
+    "archives": {
+      "w_allpac": 29267,
+      "w_allpaccg": 1521,
+      "w_allpacml": 344,
+      "w_allui": 48,
+      "allpachd": 14765,
+      "parts": 6
+    },
+    "counts": {
+      "stable_story_images": 23177,
+      "stable_story_max_rgba_page_bytes": 524288,
+      "grade_expands_native_storage": 18789,
+      "codec_9": 23113,
+      "display_tier_images": 13775,
+      "display_tier_gpu_payload_bytes": 3272998912,
+      "codec_7": 189,
+      "native_decodes": 813,
+      "native_rgba_bytes": 490336592,
+      "codec_2": 321,
+      "language_images": 303
+    },
+    "runtime_layout_maxima": {
+      "rgba_bytes": {
+        "bytes": 4112704,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "rgba_pitch_bytes": {
+        "bytes": 4135680,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "rgba_new_page_bytes": {
+        "bytes": 4194304,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "native_new_page_bytes": {
+        "bytes": 3932160,
+        "archive": "w_allui",
+        "index": 28,
+        "entry": "SELECT_PARTS_JA.NXGZ",
+        "member": "altermenu_lensflare",
+        "physical": [
+          960,
+          960
+        ],
+        "strips": 1
+      }
+    },
+    "device_failure_images": [
+      {
+        "archive": "w_allpac",
+        "index": 2685,
+        "entry": "AOK_A_21_00_N01_03_03.NXGZ",
+        "logical": [
+          2591,
+          2582
+        ],
+        "selected_physical": [
+          360,
+          359
+        ],
+        "rgba_bytes": 516960,
+        "rgba_pitch_bytes": 516960,
+        "rgba_pool_slice_bytes": 516992,
+        "rgba_new_page_bytes": 524288,
+        "native_new_page_bytes": 262144
+      }
+    ],
+    "unique_selected_layouts": 3606,
+    "decoder_sha256": "43f291f2fecfad4eacc471f88dc68f73940ed64def62160c4668cfcc6bd6a3be"
   },
-  "previous_asset_validation": "stable-assets-validation.json",
+  "editable_validation": {
+    "status": "PASS",
+    "files": 31624,
+    "bytes": 2412232932,
+    "source_manifest_sha256": "88ba4bba039def635cdbb0fe31ceaf5613094498b171e4b47cbd0f5540aa9dfa"
+  },
+  "historical_engine_tests": "Older audio/perf/render-api/native shader tests were not rerun; see historical receipts",
   "hardware_verified": false,
   "gpu_timing_verified": false,
-  "gpu_pixel_equivalence_verified": false,
-  "remote_main": "e247f7bd7ad72e164af82fcb3db283106b970928",
-  "branch": "perf/mofa-sync-20261102",
-  "committed": false,
-  "pushed": false
+  "gpu_pixel_equivalence_verified": false
 }

@@ -1,0 +1,309 @@
+{
+  "status": "PASS-host-assets-build",
+  "as_of": "2026-11-14",
+  "build_tag": "tsukihime540-original-quality-20261114",
+  "policy": "original-source-same-size-alpha-v1",
+  "source": {
+    "source": "D:\\SWITCH\\Ryujinx\\game\\TSUKIHIME A piece of blue glass moon [B+U65536].nsp",
+    "source_bytes": 24712645184,
+    "extracted_bytes": 24711607296,
+    "extracted_at_unix": 1794633781,
+    "entries": [
+      {
+        "index": 3,
+        "name": "3ab52681b30ddd44ff15a06b4959859f.nca",
+        "bytes": 24603131904,
+        "sha256": "1df7fe8829224a3bffa53d20c62b9b33492a861b3dd9c95c3b6d6e83c6b325c0"
+      },
+      {
+        "index": 7,
+        "name": "9e7b05062ec013dcd3390e521d02427b.nca",
+        "bytes": 108475392,
+        "sha256": "9e7b05062ec013dcd3390e521d02427b83bf675ab6f3315e8977498f8b4f28e4"
+      }
+    ]
+  },
+  "source_decoder": [
+    {
+      "index": 9897,
+      "dimensions": [
+        1219,
+        4238
+      ],
+      "exact": true,
+      "rgba_sha256": "79221f7b3d2374d52eaf5990c68c69e64eac3812cb1068461772bf9aa237f7b5"
+    },
+    {
+      "index": 2685,
+      "dimensions": [
+        2591,
+        2582
+      ],
+      "exact": true,
+      "rgba_sha256": "1858508bd33e46a0e77afd86ab76210f6276e59cd35a6bd673b25a7570274eb5"
+    },
+    {
+      "index": 24506,
+      "dimensions": [
+        204,
+        707
+      ],
+      "exact": true,
+      "rgba_sha256": "6c60657fcfb0bca5d8a7b024b2915d45c78b83230ce7e7a1f9523132c7b08ea0"
+    }
+  ],
+  "changed_images": 22510,
+  "guarded_images": 374,
+  "archives": [
+    {
+      "archive": "w_allpac",
+      "entries": 29267,
+      "counts": {
+        "unchanged_images": 127,
+        "changed_images": 21377
+      },
+      "guards": {
+        "palette": 361,
+        "grayscale": 11
+      },
+      "files": {
+        "w_allpac.hed": {
+          "bytes": 234144,
+          "sha256": "d3870d4620ee4c6f7afe38773a65d8f7cf90ab11f18a7fbc2266105880b6b206"
+        },
+        "w_allpac.mrg": {
+          "bytes": 828809216,
+          "sha256": "69a79e76f0d9299386d9ccc09abb19a5a290110804c2a29c938cb48424e32e22"
+        }
+      },
+      "production_decoder_sha256": "24d4e3656241fa87727eecbc70a96a53c6eb0819ef5cc26917bc738ab03fc2f3",
+      "elapsed_seconds": 786.78859959
+    },
+    {
+      "archive": "w_allpaccg",
+      "entries": 1521,
+      "counts": {
+        "changed_images": 1022
+      },
+      "guards": {
+        "palette": 2
+      },
+      "files": {
+        "w_allpaccg.hed": {
+          "bytes": 12176,
+          "sha256": "96d6d90482f5609f74885362a43d5efd5aa49af73458482b5985a6efaaa2cbf9"
+        },
+        "w_allpaccg.mrg": {
+          "bytes": 98334720,
+          "sha256": "b4aa5dbba8d1c35e3413aad6f77ef1395552eb580e27ddfd929a181312fa452c"
+        }
+      },
+      "production_decoder_sha256": "24d4e3656241fa87727eecbc70a96a53c6eb0819ef5cc26917bc738ab03fc2f3",
+      "elapsed_seconds": 46.54078518700001
+    },
+    {
+      "archive": "w_allpacml",
+      "entries": 344,
+      "counts": {
+        "changed_images": 111,
+        "unchanged_images": 166
+      },
+      "guards": {},
+      "files": {
+        "w_allpacml.hed": {
+          "bytes": 2760,
+          "sha256": "c80ae84746aedf9c8c08cbd9da2d84053f25be51a5683a95b5d5d5d7b6f60c63"
+        },
+        "w_allpacml.mrg": {
+          "bytes": 27623424,
+          "sha256": "9fd2e46912a13b34ac6af792b09f7d5d3fd57e09418e84ac3d8ffbe948b001e7"
+        }
+      },
+      "production_decoder_sha256": "24d4e3656241fa87727eecbc70a96a53c6eb0819ef5cc26917bc738ab03fc2f3",
+      "elapsed_seconds": 7.700387482999986
+    }
+  ],
+  "before_manifest_sha256": "58a86ee9913545d9f0000ac8fd3ae6907442ed1d305ad8aff14d4e0cbdbb495d",
+  "asset_manifest_sha256": "d1d0a579e784f2864d73a24d67367d10bde1a3d0e9064c22553112a992826bfa",
+  "runtime_bytes_before": 2494976552,
+  "runtime_bytes_after": 2503301672,
+  "runtime_delta_bytes": 8325120,
+  "per_image_dimensions_format_gpu_payload_and_alpha_identical": true,
+  "added_render_passes": 0,
+  "runtime_validation": {
+    "status": "PASS",
+    "scope": "offline hashes + production PNG/JPEG decode + bounded GXT metadata",
+    "hardware_verified": false,
+    "asset_manifest_sha256": "d1d0a579e784f2864d73a24d67367d10bde1a3d0e9064c22553112a992826bfa",
+    "files": 16764,
+    "bytes": 2503301672,
+    "archives": {
+      "w_allpac": 29267,
+      "w_allpaccg": 1521,
+      "w_allpacml": 344,
+      "w_allui": 48,
+      "allpachd": 14765,
+      "parts": 6
+    },
+    "counts": {
+      "stable_story_images": 23177,
+      "stable_story_max_rgba_page_bytes": 524288,
+      "grade_expands_native_storage": 18789,
+      "codec_9": 23113,
+      "codec_7": 189,
+      "native_decodes": 813,
+      "native_rgba_bytes": 490336592,
+      "codec_2": 321,
+      "language_images": 303
+    },
+    "runtime_layout_maxima": {
+      "rgba_bytes": {
+        "bytes": 4112704,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "rgba_pitch_bytes": {
+        "bytes": 4135680,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "rgba_new_page_bytes": {
+        "bytes": 4194304,
+        "archive": "w_allui",
+        "index": 0,
+        "entry": "CONF_PARTS_JA.NXGZ",
+        "member": "voice_bg",
+        "physical": [
+          716,
+          1436
+        ],
+        "strips": 1
+      },
+      "native_new_page_bytes": {
+        "bytes": 3932160,
+        "archive": "w_allui",
+        "index": 28,
+        "entry": "SELECT_PARTS_JA.NXGZ",
+        "member": "altermenu_lensflare",
+        "physical": [
+          960,
+          960
+        ],
+        "strips": 1
+      }
+    },
+    "device_failure_images": [
+      {
+        "archive": "w_allpac",
+        "index": 2685,
+        "entry": "AOK_A_21_00_N01_03_03.NXGZ",
+        "logical": [
+          2591,
+          2582
+        ],
+        "selected_physical": [
+          360,
+          359
+        ],
+        "rgba_bytes": 516960,
+        "rgba_pitch_bytes": 516960,
+        "rgba_pool_slice_bytes": 516992,
+        "rgba_new_page_bytes": 524288,
+        "native_new_page_bytes": 262144
+      }
+    ],
+    "unique_selected_layouts": 3606,
+    "decoder_sha256": "43f291f2fecfad4eacc471f88dc68f73940ed64def62160c4668cfcc6bd6a3be"
+  },
+  "editable_validation": {
+    "status": "PASS",
+    "files": 31624,
+    "bytes": 1921970347,
+    "source_manifest_sha256": "d1d0a579e784f2864d73a24d67367d10bde1a3d0e9064c22553112a992826bfa"
+  },
+  "engine_baseline_files": 296,
+  "engine_changed_files": [
+    "knife/knife-platform-vita/src/asset_profile_tsukihime_540p.rs",
+    "knife/knife/data/vita_atlas_index_tsukihime_540p.rs"
+  ],
+  "generated_stream_change": "manifest header only",
+  "fresh_tests": {
+    "reconstruction": 9,
+    "image_export": 5,
+    "ui_ranges": 7
+  },
+  "vpk": {
+    "path": "release/knife-vita-tsukihime-540p.vpk",
+    "bytes": 5497769,
+    "sha256": "70aed3f6a863b5d2a443cbc3e70e41114a2d0370ee8725423a838571ce17989c",
+    "eboot_sha256": "a188eaefa12c2508c0fc04173356bc8adb0fa9341cdb4cf6d251302c19d5cf12"
+  },
+  "rollback": ".work/quality-original-20261114/rollback",
+  "hardware_verified": false,
+  "limits": [
+    "No new hardware FPS/quality acceptance; host decoder is not GXM rasterization.",
+    "Physical texture resolution is unchanged, commonly 480x270 inside a 960x540 canvas.",
+    "Runtime dynamic grading may affect P8 eligibility; verified worst-case RGBA budgets are unchanged."
+  ],
+  "tools": {
+    "tools/rebuild-tsukihime-quality.py": "dec72cd6ceb54b7a59c6927a85a7d5881bd617aad6eb99d09ea42d8adbac5978",
+    "tools/verify-tsukihime-quality.py": "8f2c22f49fd4a36aaddc6970a45e9245d3c870b992172bb51eebf6874febafd7",
+    "tools/apply-tsukihime-quality.py": "e495b0fddcc09609a7cd60036f00e7470d1cb25ba2fe6b31b52d3f5f1650e733",
+    "tools/verify-tsukihime-runtime-assets.py": "cbd0d66d450b2b99e744a78430207dd62e8e93f5a29a244b59278d3ec28b56ad",
+    "tools/export-tsukihime-images.py": "6126ebb3b1b8e4fe8ff69da9c524545aad4b7cd2da82711024386ff26cae5411",
+    "tools/test_rebuild_tsukihime_quality.py": "86e7da60df11d7e14a1756773a25d50d7b974f35928dc7f63ee58310d263b042",
+    "tools/test_export_tsukihime_images.py": "639e3a8b237ab1327b8e1f99a6b304fc90aeabe4d8fdf853992b3960afd6d1e9"
+  },
+  "temporary_cleanup": {
+    "status": "blocked-by-automatic-approval",
+    "reason": "blocked by policy",
+    "deleted": false,
+    "retained": [
+      {
+        "path": ".work/quality-original-20261114/nca",
+        "files": 2,
+        "bytes": 24711607296
+      },
+      {
+        "path": ".work/quality-original-20261114/romfs",
+        "files": 16835,
+        "bytes": 24528451944
+      },
+      {
+        "path": ".work/quality-original-20261114/exefs",
+        "files": 6,
+        "bytes": 20676190
+      },
+      {
+        "path": ".work/quality-original-20261114/candidate",
+        "files": 9,
+        "bytes": 976904095
+      },
+      {
+        "path": ".work/quality-original-20261114/verified",
+        "files": 22525,
+        "bytes": 2643310413
+      },
+      {
+        "path": ".work/quality-original-20261114/verified-other",
+        "files": 1142,
+        "bytes": 258228614
+      }
+    ],
+    "total_bytes": 53139178552
+  }
+}

@@ -10,12 +10,7 @@ int kv_runtime_shader_initialize(void) {
     return 1;
 }
 const SceGxmProgram *kv_runtime_shader_program(uint32_t shader) {
-    /* Preserve the existing optional capability IDs and their exact fallbacks.
-       Private material variants are chosen by the backend after validation. */
-    if (shader == 11 || shader == 15 || (shader >= 17 && shader <= 23)
-        || shader == 25 || shader == 26 || shader == 28 || (shader >= 32 && shader < 48))
-        return kv_gxm_offline_effect_program(shader);
-    return NULL;
+    return kv_gxm_offline_effect_program(shader);
 }
 int kv_runtime_shader_available(uint32_t shader) { return kv_runtime_shader_program(shader) != NULL; }
 void kv_runtime_shader_shutdown(void) { /* Immutable embedded programs have no heap owner. */ }

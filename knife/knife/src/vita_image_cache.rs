@@ -20,23 +20,24 @@ impl ImageCachePolicy {
         self.last_use.retain(|key, _| live(key));
     }
 
+    #[cfg(test)]
     pub fn admit<T, E>(
         &mut self,
         images: &mut HashMap<String, Option<Arc<T>>>,
         reserve: impl FnMut() -> Result<(), E>,
     ) -> Result<usize, E> {
-        self.admit_retryable(images, reserve, |_| true)
+        self.admit_if(images, reserve, |_| true)
     }
 
-    pub fn admit_retryable<T, E>(
+    pub fn admit_if<T, E>(
         &mut self,
         images: &mut HashMap<String, Option<Arc<T>>>,
         mut reserve: impl FnMut() -> Result<(), E>,
-        retryable: impl Fn(&E) -> bool,
+        is_pressure: impl Fn(&E) -> bool,
     ) -> Result<usize, E> {
         let mut last_error = match reserve() {
             Ok(()) => return Ok(0),
-            Err(error) if !retryable(&error) => return Err(error),
+            Err(error) if !is_pressure(&error) => return Err(error),
             Err(error) => error,
         };
         // Collect keys only: cloning an Arc here would make an idle entry active.
@@ -60,7 +61,7 @@ impl ImageCachePolicy {
             self.last_use.remove(&key);
             match reserve() {
                 Ok(()) => return Ok(evicted),
-                Err(error) if !retryable(&error) => return Err(error),
+                Err(error) if !is_pressure(&error) => return Err(error),
                 Err(error) => last_error = error,
             }
         }
@@ -78,11 +79,19 @@ mod tests {
         let mut policy = ImageCachePolicy::default();
         let mut images = HashMap::from([("idle".into(), Some(Arc::new(7)))]);
         let mut calls = 0;
-        let result = policy.admit_retryable(&mut images, || {
+        let result = policy.admit_if(&mut images, || {
             calls += 1; Err("mapping failed")
         }, |error| *error == "memory pressure");
         assert_eq!(result, Err("mapping failed"));
         assert_eq!(calls, 1);
+        assert_eq!(images.len(), 1);
+    }
+
+    #[test]
+    fn unrelated_driver_error_never_evicts_images() {
+        let mut p = ImageCachePolicy::default();
+        let mut images = HashMap::from([("idle".into(), Some(Arc::new(1)))]);
+        assert_eq!(p.admit_if(&mut images, || Err("driver"), |e| *e == "pressure"), Err("driver"));
         assert_eq!(images.len(), 1);
     }
 

@@ -52,7 +52,32 @@ mod lossless_pixels;
 
 // A game-owned idle image cache may participate in the same native reservation.
 // The callback is invoked for a validated cache miss, before its native upload.
-type FrameAdmission<'a> = dyn FnMut(&mut dyn FnMut() -> Result<()>) -> Result<()> + 'a;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameAdmissionReason { Reservation, AllocationRetry }
+// false means no game-owned recovery is installed (the legacy renderer API).
+type FrameAdmission<'a> = dyn FnMut(&mut dyn FnMut() -> Result<()>, FrameAdmissionReason) -> Result<bool> + 'a;
+
+/// No commands from the pending frame were submitted. The game may retain
+/// the previous complete targets and show its ordinary resource-error UI.
+#[derive(Debug)]
+pub struct FramePreparationError;
+impl std::fmt::Display for FramePreparationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Vita frame resource preparation failed before submission")
+    }
+}
+impl std::error::Error for FramePreparationError {}
+
+/// Only clean allocation/admission pressure may trigger optional-cache recovery.
+/// Driver/retirement errors must not be mistaken for a shortage of free bytes.
+#[derive(Debug)]
+struct TextureMemoryPressure;
+impl std::fmt::Display for TextureMemoryPressure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("native texture memory pressure")
+    }
+}
+impl std::error::Error for TextureMemoryPressure {}
 
 /// Deferred-atlas preparation accounting. A pre-baked GXT is only *registered* by
 /// the upload path, so without these counters its read/parse/upload work is
@@ -156,7 +181,7 @@ mod menu_draw_diagnostic {
                 Command::Begin { target, .. } => add(target),
                 Command::Copy { src, dst, .. } => { add(src); add(dst); }
                 Command::Draw { textures, .. } => textures.iter().flatten().for_each(&mut add),
-                Command::End => {}
+                Command::End | Command::GroupCut(_) => {}
             }
         }
     }
@@ -390,6 +415,7 @@ struct NativeTexture {
     deferred: Option<DeferredSource>,
     last_used: Cell<u64>,
     content_version: Cell<u64>,
+    coverage: Cell<coverage::Stamp>,
     rebuild_us: Cell<u64>,
 }
 
@@ -545,7 +571,21 @@ enum DeferredKind {
 }
 
 impl NativeTexture {
-    fn changed(&self) { self.content_version.set(self.content_version.get().wrapping_add(1)); }
+    fn changed(&self) {
+        let version = self.content_version.get().wrapping_add(1);
+        self.content_version.set(version);
+        self.coverage.set(coverage::Stamp::unknown(version));
+    }
+    fn coverage_for(&self, encoder: u64) -> CoverageBound {
+        let stamp = self.coverage.get();
+        if stamp.version == self.content_version.get() && (stamp.pending == 0 || stamp.pending == encoder) {
+            stamp.bound
+        } else { CoverageBound::Unknown }
+    }
+    fn predict_coverage(&self, encoder: u64, bound: CoverageBound) {
+        self.changed();
+        self.coverage.set(coverage::Stamp { version: self.content_version.get(), pending: encoder, bound });
+    }
     fn resident_id(&self) -> Result<TextureId> {
         self.id.borrow().clone().context("texture is not resident in GXM")
     }
@@ -613,11 +653,22 @@ pub struct GpuTexture {
     native: Rc<NativeTexture>,
     pub width: u32,
     pub height: u32,
+    sparse_coverage: Option<SparseCoveragePlan>,
 }
 
 pub type TexRef = Arc<GpuTexture>;
 
+/// A coverage plan belongs to exact immutable asset bytes, admitted by Assets.
+/// It changes only source geometry, never the texture allocation or UV domain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SparseCoveragePlan { Img0436 }
+
 impl GpuTexture {
+    pub fn with_sparse_coverage(mut tex: TexRef, plan: SparseCoveragePlan) -> TexRef {
+        Arc::get_mut(&mut tex).expect("set sparse coverage before sharing an uploaded texture")
+            .sparse_coverage = Some(plan);
+        tex
+    }
     /// Identity plus pixel mutations; residency reloads of immutable bytes do not change it.
     pub fn render_identity(&self) -> (usize, u64) {
         (Rc::as_ptr(&self.native) as usize, self.native.content_version.get())
@@ -669,6 +720,26 @@ pub struct RenderTarget {
     pub tex: TexRef,
 }
 
+/// Conservative physical-pixel coverage supplied by a group producer.
+///
+/// A bound is used only for the final group composite draw. Producer clears,
+/// producer draws, and backdrop copies retain their full-canvas behavior. A
+/// rectangle is interpreted as `[x, y, width, height]` in the target's
+/// physical pixel space, with `(0, 0)` at the top-left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoverageBound {
+    Empty,
+    Rect { x: u32, y: u32, width: u32, height: u32 },
+    Full,
+    Unknown,
+}
+
+impl CoverageBound {
+    pub const fn rect(x: u32, y: u32, width: u32, height: u32) -> Self {
+        Self::Rect { x, y, width, height }
+    }
+}
+
 // The owner and its encoders share CPU-only scratch storage. Native submit
 // copies these vertices before returning; this never aliases a GXM arena.
 #[derive(Default)]
@@ -700,6 +771,12 @@ pub struct CommandEncoder {
     /// Target whose render pass is still open at the end of `commands`. Consecutive
     /// draws into the same target append to it instead of opening another pass.
     open: Option<Rc<NativeTexture>>,
+    coverage_id: u64,
+    coverage_open: Option<Rc<NativeTexture>>,
+}
+
+impl Drop for CommandEncoder {
+    fn drop(&mut self) { coverage::finish(&self.commands, self.coverage_id, false); }
 }
 
 /// Simulates a minimal barrier scheme: a pass needs a Finish only when it samples a
@@ -767,12 +844,15 @@ impl CommandEncoder {
     fn close_pass(&mut self) {
         if self.open.take().is_some() {
             self.commands.push(Command::End);
+            self.coverage_open = None;
         }
     }
 }
 
 #[path = "vita_blend_chain.rs"]
 mod blend_chain;
+#[path = "vita_sparse_coverage.rs"]
+mod sparse_coverage;
 
 // Uniform inputs must agree only where the selected shader actually reads a
 // shared uniform. RimText28 reads hx/steps per glyph and keeps only RGB24 shared.
@@ -786,13 +866,24 @@ fn draw_uniforms_match(shader: EffectShader, a: &[Vertex], b: &[Vertex]) -> bool
     }
 }
 
+#[path = "vita_executed_work.rs"]
+mod executed_work;
+#[path = "vita_coverage.rs"]
+mod coverage;
+
+/// Successful native draw totals, sampled at the same boundary as FrameProbe.
+pub fn executed_work_snapshot() -> (u64,u64) { executed_work::snapshot() }
+
 enum Command {
     Begin {
         target: Rc<NativeTexture>,
         clear: Option<[f32; 4]>,
     },
     End,
+    /// CPU-only dependency proof; prevents cropped composites from coalescing.
+    GroupCut(coverage::GroupCut),
     Draw {
+        work: executed_work::DrawWork,
         vertices: Vec<Vertex>,
         shader: EffectShader,
         blend: EffectBlend,
@@ -810,6 +901,7 @@ impl CommandEncoder {
     fn append<C>(&mut self, commands: C) -> Result<()>
     where C: AsRef<[Command]> + IntoIterator<Item = Command> {
         let _record = Scope::new(Metric::CommandAppend);
+        let validation = (|| -> Result<usize> {
         let command_count = self
             .commands
             .len()
@@ -839,21 +931,37 @@ impl CommandEncoder {
         self.commands
             .try_reserve(commands.as_ref().len())
             .context("reserving frame command memory")?;
-        for command in commands.as_ref() {
-            match command {
-                Command::Begin { target, .. } => target.changed(),
-                Command::Copy { dst, .. } => dst.changed(),
-                _ => {},
+        Ok(vertex_bytes)
+        })();
+        let vertex_bytes = match validation {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                coverage::finish(&self.commands, self.coverage_id, false);
+                coverage::invalidate(commands.as_ref());
+                if let Some(target) = &self.coverage_open { target.changed(); }
+                return Err(error);
             }
-        }
+        };
+        let mut work_target = self.coverage_open.clone();
+        self.coverage_open = coverage::record(commands.as_ref(), self.coverage_id, self.coverage_open.take());
         // Coalesce a run of draws that share every bound state into one submission, the
         // way the reference Vita renderer batches quads: the driver cost is per draw, and
         // a heavy frame issues 60-95 of them.
         for mut command in commands {
+            match &mut command {
+                Command::Begin { target, .. } => work_target = Some(target.clone()),
+                Command::End => work_target = None,
+                Command::Draw { work, vertices, shader, blend, params, .. } => {
+                    let size = work_target.as_ref().map_or([0;2], |target|target.size);
+                    let role = work_target.as_ref().map_or(0, |target|scene_kind(target));
+                    *work = executed_work::DrawWork::prepare(*shader,*blend,*params,vertices,size,role);
+                }
+                _ => {},
+            }
             if knife_perf::enabled() {
-                if let Command::Draw { vertices, shader, blend, textures, params } = &command {
+                if let Command::Draw { vertices, shader, blend, textures, params, .. } = &command {
                     let reason = match self.commands.last() {
-                        Some(Command::Draw { vertices: last, shader: a, blend: b, textures: t, params: p }) => {
+                        Some(Command::Draw { vertices: last, shader: a, blend: b, textures: t, params: p, .. }) => {
                             if a != shader { Some(Metric::MergeShader) }
                             else if b != blend { Some(Metric::MergeBlend) }
                             else if p != params { Some(Metric::MergeParams) }
@@ -868,13 +976,14 @@ impl CommandEncoder {
                     if let Some(reason) = reason { knife_perf::add(reason,0,0); }
                 }
             }
-            if let Command::Draw { vertices, shader, blend, textures, params } = &mut command
+            if let Command::Draw { work, vertices, shader, blend, textures, params } = &mut command
                 && let Some(Command::Draw {
                     vertices: last_vertices,
                     shader: last_shader,
                     blend: last_blend,
                     textures: last_textures,
                     params: last_params,
+                    work: last_work,
                 }) = self.commands.last_mut()
                 && *last_shader == *shader
                 && *last_blend == *blend
@@ -892,6 +1001,7 @@ impl CommandEncoder {
                 let copy = Scope::new(Metric::CommandMerge);
                 if *shader == EffectShader::RimTextBatched { knife_perf::add(Metric::RimBatchMerge,0,1); }
                 last_vertices.extend_from_slice(vertices);
+                last_work.merge(*work);
                 copy.finish((vertices.len() * std::mem::size_of::<Vertex>()) as u64, 0);
                 if knife_perf::optimizations::enabled(knife_perf::optimizations::COMPACT_STREAM) {
                     self.vertex_reuse.borrow_mut().push(std::mem::take(vertices));
@@ -1050,6 +1160,11 @@ pub struct Renderer {
 }
 
 impl Renderer {
+    /// Bounded executed-draw summary. The counters are updated only after a
+    /// successful native draw and are intentionally cumulative between log
+    /// windows, matching the existing audit-bank policy.
+    pub fn vita_work_stats_json(&self) -> String { executed_work::json() }
+
     /// Read current native mappings without flushing commands or retiring textures.
     /// These counters do not include Rust/newlib heap usage or total process RAM.
     #[cfg(target_os = "vita")]
@@ -1115,8 +1230,10 @@ impl Renderer {
             .with_uv_rect(uv[0], uv[1], uv[2], uv[3]);
         let reuse = self.vertex_reuse.borrow_mut().pop().unwrap_or_default();
         let vertices = quad_vertices_reusing(&quad, [960.0, 540.0], [1.0; 2], reuse)?;
+        let work = executed_work::DrawWork::prepare(EffectShader::Sprite,EffectBlend::Opaque,
+            [0.0;8],&vertices,target.tex.native.size,scene_kind(&target.tex.native));
         let mut commands = [Command::Begin { target: target.tex.native.clone(), clear: None },
-            Command::Draw { vertices, shader: EffectShader::Sprite, blend: EffectBlend::Opaque,
+            Command::Draw { work, vertices, shader: EffectShader::Sprite, blend: EffectBlend::Opaque,
                 textures: [Some(source.native.clone()), Some(self.white.native.clone()), None, Some(self.soft_lut.clone())],
                 params: [0.0; 8] }, Command::End];
         let submitted = execute(&self.device, &commands);
@@ -1142,9 +1259,10 @@ impl Renderer {
             native: Rc::new(NativeTexture {
                 device: self.device.clone(), id: RefCell::new(Some(id)),
                 size: [width, height], bpp: 0, indexed: false, srgb: false, render_target: false,
-                deferred: None, last_used: Cell::new(0), content_version: Cell::new(0), rebuild_us: Cell::new(0),
+                deferred: None, last_used: Cell::new(0), content_version: Cell::new(0),
+                coverage: Cell::new(coverage::Stamp::unknown(0)), rebuild_us: Cell::new(0),
             }),
-            width, height,
+            width, height, sparse_coverage: None,
         }))
     }
 
@@ -1369,7 +1487,7 @@ impl Renderer {
     /// Only exhausted, clean memory admission may ask Assets to drop idle
     /// owners and try again. Invalid layouts and SDK/retirement errors stop.
     pub fn is_image_memory_pressure(error: &anyhow::Error) -> bool {
-        error.is::<ImageMemoryPressure>()
+        is_texture_memory_pressure(error)
     }
 
     /// Retain bounded compressed atlas bytes; decoding, upload and Alter happen
@@ -1599,14 +1717,15 @@ impl Renderer {
             bpp, indexed,
             srgb: false, render_target: false,
             deferred: Some(DeferredSource { bytes, label: label.into(), kind }),
-            last_used: Cell::new(0), content_version: Cell::new(0), rebuild_us: Cell::new(0),
+            last_used: Cell::new(0), content_version: Cell::new(0),
+            coverage: Cell::new(coverage::Stamp::unknown(0)), rebuild_us: Cell::new(0),
         });
         self.device.encoded_bytes.set(total);
         knife_perf::gauge_set(Gauge::EncodedBytes, total as u64);
         let mut cache = self.device.deferred.borrow_mut();
         cache.retain(|weak| weak.strong_count() != 0);
         cache.push(Rc::downgrade(&native));
-        Ok(Arc::new(GpuTexture { native, width: logical[0], height: logical[1] }))
+        Ok(Arc::new(GpuTexture { native, width: logical[0], height: logical[1], sparse_coverage: None }))
     }
 
     pub fn owns_texture(&self, tex: &GpuTexture) -> bool {
@@ -1716,7 +1835,7 @@ impl Renderer {
                 Command::Copy { src, dst, .. } => {
                     pinned.insert(Rc::as_ptr(src)); pinned.insert(Rc::as_ptr(dst));
                 }
-                Command::End => {}
+                Command::End | Command::GroupCut(_) => {}
             }
         }
         for q in upcoming {
@@ -1831,6 +1950,14 @@ impl Renderer {
         self.create_target_sized([width, height], scene_size(width, height), label)
     }
 
+    /// Required outputs can release game-owned optional caches after an actual
+    /// allocation failure, even when a free-memory query looked sufficient.
+    pub fn try_create_scene_target_reclaim(&self, width: u32, height: u32, label: &str,
+        reclaim: impl FnOnce() -> usize) -> Result<RenderTarget>
+    {
+        self.create_required_target(|| self.try_create_scene_target(width, height, label), label, reclaim)
+    }
+
     /// The UI composite target is the display's 960x540 content size, i.e. half of
     /// the 1920x1080 logical canvas. With the scene chain also at 960x540 the
     /// scene-to-canvas blit is 1:1. Script coordinates remain unchanged.
@@ -1843,6 +1970,32 @@ impl Renderer {
     /// existing target usable; physical sizing matches the primary composite.
     pub fn try_create_composite_target(&self, width: u32, height: u32, label: &str) -> Result<RenderTarget> {
         self.create_target_sized([width, height], composite_physical(width, height), label)
+    }
+
+    pub fn try_create_composite_target_reclaim(&self, width: u32, height: u32, label: &str,
+        reclaim: impl FnOnce() -> usize) -> Result<RenderTarget>
+    {
+        self.create_required_target(|| self.try_create_composite_target(width, height, label), label, reclaim)
+    }
+
+    fn create_required_target(&self, allocate: impl Fn() -> Result<RenderTarget>, label: &str,
+        reclaim: impl FnOnce() -> usize) -> Result<RenderTarget>
+    {
+        let error = match allocate() { Ok(target) => return Ok(target), Err(error) => error };
+        if error.downcast_ref::<TextureMemoryPressure>().is_none() { return Err(error); }
+        let released = reclaim();
+        tracing::warn!(target_label = label, released_bytes = released, error = %format!("{error:#}"),
+            "Required render target allocation pressure");
+        if released == 0 { return Err(error); }
+        // Dropped owners may still be referenced by recorded commands or a GPU
+        // fence. Drain actual retirements before one final bounded allocation.
+        self.device.call(|g| g.reclaim_retired(true)).context(FramePreparationError)?;
+        let result = allocate();
+        if result.is_ok() {
+            tracing::info!(target_label = label, released_bytes = released,
+                "Required render target recovered after cache release");
+        }
+        result
     }
 
     fn create_target_sized(
@@ -1861,7 +2014,8 @@ impl Renderer {
             true,
             true,
         )
-        .with_context(|| format!("creating render target {label}"))?;
+        .with_context(|| format!("creating render target {label}"))
+        .context(FramePreparationError)?;
         #[cfg(target_os = "vita")]
         menu_draw_diagnostic::texture("LABEL", &tex.native, label);
         if label == "canvas" {
@@ -1974,7 +2128,7 @@ impl Renderer {
         let same_target = encoder.open.as_ref().is_some_and(|open|
             Rc::ptr_eq(open, &target.tex.native));
         if !same_target { encoder.close_pass(); }
-        let draw = Command::Draw { vertices, shader: EffectShader::Alter,
+        let draw = Command::Draw { work: executed_work::DrawWork::pending(), vertices, shader: EffectShader::Alter,
             blend: EffectBlend::Alpha,
             textures: [Some(source.tex.native.clone()), Some(self.white.native.clone()),
                 Some(self.white.native.clone()), Some(self.soft_lut.clone())],
@@ -1982,7 +2136,6 @@ impl Renderer {
         if same_target { encoder.append([draw])?; }
         else { encoder.append([Command::Begin { target: target.tex.native.clone(), clear: None }, draw])?; }
         encoder.open = Some(target.tex.native.clone());
-        target.tex.native.changed();
         Ok(())
     }
 
@@ -1996,7 +2149,6 @@ impl Renderer {
         let _record = Scope::new(Metric::DrawRecord);
         self.check_encoder(encoder)?;
         self.check_target(target)?;
-        target.tex.native.changed();
         if let Some(clear) = clear {
             ensure!(clear.iter().all(|v| v.is_finite()), "nonfinite clear color");
         }
@@ -2013,7 +2165,43 @@ impl Renderer {
         let fetch_hard_light = fetch_enabled && self.device.call(|g| g.shader_available(20))?;
         let fetch_overlay = fetch_enabled && self.device.call(|g| g.shader_available(21))?;
         let fetch_darken = fetch_enabled && self.device.call(|g| g.shader_available(25))?;
+        let fetch_dodge_alpha = fetch_enabled
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_OP7)
+            && self.device.call(|g| g.shader_available(29))?;
+        let plain_material_enabled = fetch_enabled
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_PLAIN_MATERIAL);
+        let fetch_plain_add = plain_material_enabled && self.device.call(|g| g.shader_available(30))?;
+        let fetch_plain_dodge = plain_material_enabled && self.device.call(|g| g.shader_available(31))?;
+        let fetch_plain_op7 = fetch_enabled
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_PLAIN_OP7)
+            && self.device.call(|g| g.shader_available(48))?;
+        let full_material_enabled = fetch_enabled
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_FULL_MATERIAL);
+        let fetch_full_add = full_material_enabled && self.device.call(|g| g.shader_available(54))?;
+        let fetch_full_dodge = full_material_enabled && self.device.call(|g| g.shader_available(55))?;
+        let fetch_full_overlay = full_material_enabled && self.device.call(|g| g.shader_available(56))?;
         let fetch_plain_normal = fetch_enabled && self.device.call(|g| g.shader_available(23))?;
+        let operation_shaders = if fetch_enabled
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_ALL_OPERATIONS) {
+            self.device.call(|g| {
+                let mut shaders = [None; 24];
+                for (index, shader) in ALL_PS_SHADERS.into_iter().enumerate() {
+                    if g.shader_available(shader as u32)? { shaders[index] = Some(shader); }
+                }
+                Ok(shaders)
+            })?
+        } else { [None; 24] };
+        let half_shaders = if fetch_enabled
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::HALF_COLOR) {
+            self.device.call(|g| {
+                let mut shaders = [None; 4];
+                for (index, shader) in [EffectShader::PsHalf1, EffectShader::PsHalf6,
+                    EffectShader::PsHalf7, EffectShader::PsHalf13].into_iter().enumerate() {
+                    if g.shader_available(shader as u32)? { shaders[index] = Some(shader); }
+                }
+                Ok(shaders)
+            })?
+        } else { [None; 4] };
         let blend_chain = fetch_enabled
             && knife_perf::optimizations::enabled(knife_perf::optimizations::BLEND_CHAIN)
             && !target.tex.native.srgb && self.device.call(|g| g.shader_available(27))?;
@@ -2021,14 +2209,67 @@ impl Renderer {
         let plain_sprite = self.device.call(|g| g.shader_available(22))?;
         let plain_forcealpha = knife_perf::optimizations::enabled(knife_perf::optimizations::PLAIN_FORCEALPHA)
             && self.device.call(|g| g.shader_available(26))?;
-        let ps_shader = |q: &Quad, op| {
-            if op == PsOp::Normal && fetch_plain_normal && plain_ps19_source(q) {
+        let material_shaders = if fetch_enabled
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_MATERIAL_VARIANTS) {
+            self.device.call(|g| {
+                let mut ready = [false; 17];
+                for (index, shader) in MATERIAL_PS_SHADERS.iter().enumerate() {
+                    ready[index] = g.shader_available(*shader as u32)?;
+                }
+                Ok(ready)
+            })?
+        } else { [false; 17] };
+        let base_ps_shader = |q: &Quad, op| {
+            // The independently selected FP32 plain OP7 preserves the generic
+            // operation exactly and wins over Half only for this material.
+            if op == PsOp::DodgeAlpha && fetch_plain_op7 && plain_material_ps_source(q) {
+                return Some(EffectShader::PsPlain7);
+            }
+            // Explicit hardware-test selection. Complex source processing and
+            // group composites retain the complete FP32 source path.
+            let half_index = match op { PsOp::Add => Some(0), PsOp::Dodge => Some(1),
+                PsOp::DodgeAlpha => Some(2), PsOp::Overlay => Some(3), _ => None };
+            if plain_material_ps_source(q)
+                && let Some(shader) = half_index.and_then(|index| half_shaders[index]) {
+                return Some(shader);
+            }
+            // ID29 keeps the complete PS source contract, including all material
+            // inputs. Unlike the plain specializations it needs no source gate.
+            if op == PsOp::Add && fetch_plain_add && plain_material_ps_source(q) {
+                Some(EffectShader::PsFetch1)
+            } else if op == PsOp::Dodge && fetch_plain_dodge && plain_material_ps_source(q) {
+                Some(EffectShader::PsFetch6)
+            } else if op == PsOp::Overlay && fetch_overlay && (plain_ps_source(q)
+                || (plain_material_enabled && plain_material_ps_source(q))) {
+                Some(EffectShader::PsFetch13)
+            } else if op==PsOp::HardLight && fetch_hard_light && plain_ps_source(q) {
+                Some(EffectShader::PsFetch11)
+            } else if op==PsOp::Darken && fetch_darken && plain_ps_source(q) {
+                Some(EffectShader::PsFetch2)
+            } else if op==PsOp::Normal && fetch_plain_normal && plain_ps19_source(q) {
                 Some(EffectShader::PsPlain19)
+            } else if let Some(shader)=operation_shaders[op as usize-1] {
+                Some(shader)
+            } else if op == PsOp::DodgeAlpha && fetch_dodge_alpha {
+                Some(EffectShader::PsFetch7)
+            } else if op == PsOp::Add && fetch_full_add {
+                Some(EffectShader::PsFull1)
+            } else if op == PsOp::Dodge && fetch_full_dodge {
+                Some(EffectShader::PsFull6)
+            } else if op == PsOp::Overlay && fetch_full_overlay {
+                Some(EffectShader::PsFull13)
             } else {
                 select_ps_fetch(op, fetch_general, fetch_normal,
-                    fetch_hard_light && plain_ps_source(q), fetch_overlay && plain_ps_source(q),
+                    fetch_hard_light && plain_ps_source(q),
+                    fetch_overlay && (plain_ps_source(q)
+                        || (plain_material_enabled && plain_material_ps_source(q))),
                     fetch_darken && plain_ps_source(q))
             }
+        };
+        let ps_shader = |q: &Quad, op| {
+            let base = base_ps_shader(q, op);
+            base.and_then(|previous| material_variant(q, op, previous))
+                .filter(|shader| material_shaders[*shader as usize - 88]).or(base)
         };
         let source_shader = |q: &Quad| {
             if q.shade == Shade::RimText && batched_rim { EffectShader::RimTextBatched }
@@ -2163,6 +2404,7 @@ impl Renderer {
                     None => (self.white.native.clone(), -1.0, 0.0),
                 };
                 commands.push(Command::Draw {
+                    work: executed_work::DrawWork::pending(),
                     vertices,
                     shader: fetch_shader.unwrap_or(EffectShader::Ps),
                     blend: EffectBlend::Opaque,
@@ -2227,6 +2469,7 @@ impl Renderer {
                     None => (source_shader(q), None, [0.0; 8]),
                 } };
                 commands.push(Command::Draw {
+                    work: executed_work::DrawWork::pending(),
                     vertices,
                     shader,
                     blend: if direct_ps { EffectBlend::Opaque } else { effect_blend(q.blend) },
@@ -2255,15 +2498,29 @@ impl Renderer {
         target: &RenderTarget, pixel: &RenderTarget, mask: &RenderTarget,
         scratch: &RenderTarget, blend: Blend, alpha: f32) -> Result<()>
     {
+        self.try_group_composite_via_scratch_region(
+            encoder, target, pixel, mask, scratch, blend, alpha, CoverageBound::Full,
+        )
+    }
+
+    /// Scratch fallback variant with the same conservative final-composite
+    /// bound as the fused path. Pixel/mask producer work and the scratch copy
+    /// remain full size; only the final target write may be narrowed.
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_group_composite_via_scratch_region(&mut self, encoder: &mut CommandEncoder,
+        target: &RenderTarget, pixel: &RenderTarget, mask: &RenderTarget,
+        scratch: &RenderTarget, blend: Blend, alpha: f32, requested: CoverageBound) -> Result<()>
+    {
         self.check_encoder(encoder)?;
         ensure!(alpha.is_finite(), "nonfinite group opacity");
+        let requested = group_owner_coverage(encoder, pixel, mask, requested);
         let fused_layout = !target.tex.native.srgb && !pixel.tex.native.srgb && !mask.tex.native.srgb;
         let fused_program = if let Blend::Ps(op) = blend {
             self.ps_fetch_for_target(target, op)?.is_some()
         } else { self.device.call(|g| g.shader_available(15))? };
         if knife_perf::optimizations::enabled(knife_perf::optimizations::GROUP_FUSED)
             && fused_layout && fused_program {
-            return self.try_group_composite(encoder, target, pixel, mask, blend, alpha);
+            return self.try_group_composite_region(encoder, target, pixel, mask, blend, alpha, requested);
         }
         encoder.close_pass();
         let surfaces = [target, pixel, mask, scratch];
@@ -2285,9 +2542,15 @@ impl Renderer {
         self.try_draw(encoder, scratch, None, &[
             Quad { blend: Blend::MaskAlpha, ..Quad::rect(mask.tex.clone(), full, [1.0; 4]) },
         ])?;
-        self.try_draw(encoder, target, None, &[
-            Quad { blend, ..Quad::rect(scratch.tex.clone(), full, [1.0, 1.0, 1.0, alpha]) },
-        ])
+        let requested = group_composite_coverage(group_owner_coverage(encoder, pixel, mask, requested), blend);
+        if matches!(requested, CoverageBound::Rect { .. }) {
+            encoder.close_pass();
+            encoder.append([Command::GroupCut(coverage::GroupCut::new(
+                [pixel.tex.native.clone(), mask.tex.native.clone()], [1.0, 1.0, 1.0, alpha]))])?;
+        }
+        let composite = group_composite_quad(scratch.tex.clone(), target.tex.width,
+            target.tex.height, target.tex.physical_size(), requested, blend, alpha);
+        self.try_draw(encoder, target, None, &[composite])
     }
 
     /// Runtime-compiled corrected program, selected only after native capability
@@ -2306,6 +2569,35 @@ impl Renderer {
         if target.tex.native.srgb || !knife_perf::optimizations::enabled(knife_perf::optimizations::PS_FETCH) {
             return Ok(None);
         }
+        if knife_perf::optimizations::enabled(knife_perf::optimizations::PS_GROUP_MATERIAL) {
+            let group = match op as u32 {
+                6 => Some(EffectShader::PsGroup6), 8 => Some(EffectShader::PsGroup8),
+                14 => Some(EffectShader::PsGroup14), _ => None,
+            };
+            if let Some(shader) = group
+                && self.device.call(|g|g.shader_available(shader as u32))? { return Ok(Some(shader)); }
+        }
+        if knife_perf::optimizations::enabled(knife_perf::optimizations::PS_ALL_OPERATIONS) {
+            let shader=ALL_PS_SHADERS[op as usize-1];
+            if self.device.call(|g|g.shader_available(shader as u32))? {return Ok(Some(shader));}
+        }
+        if op == PsOp::DodgeAlpha
+            && knife_perf::optimizations::enabled(knife_perf::optimizations::PS_OP7)
+            && self.device.call(|g| g.shader_available(29))? {
+            return Ok(Some(EffectShader::PsFetch7));
+        }
+        if knife_perf::optimizations::enabled(knife_perf::optimizations::PS_FULL_MATERIAL) {
+            let dedicated = match op {
+                PsOp::Add => Some(EffectShader::PsFull1),
+                PsOp::Dodge => Some(EffectShader::PsFull6),
+                PsOp::Overlay => Some(EffectShader::PsFull13),
+                _ => None,
+            };
+            if let Some(shader) = dedicated
+                && self.device.call(|g| g.shader_available(shader as u32))? {
+                return Ok(Some(shader));
+            }
+        }
         // This method is used only by full-layout group composites. Their
         // fixed vertices/params satisfy the independent group19 ABI.
         let group_normal = op == PsOp::Normal && self.device.call(|g| g.shader_available(19))?;
@@ -2316,6 +2608,19 @@ impl Renderer {
 
     pub fn try_group_composite(&mut self, encoder: &mut CommandEncoder, target: &RenderTarget,
         pixel: &RenderTarget, mask: &RenderTarget, blend: Blend, alpha: f32) -> Result<()>
+    {
+        self.try_group_composite_region(encoder, target, pixel, mask, blend, alpha, CoverageBound::Full)
+    }
+
+    /// Record the final group composite into a conservative physical-pixel
+    /// region. Producer draws, clears and PS backdrop copies stay full-canvas;
+    /// only the final composite geometry is narrowed. The optional path is
+    /// gated by GROUP_BOUNDS and requires transparent source pixels to leave
+    /// both destination colour and alpha unchanged for the selected blend.
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_group_composite_region(&mut self, encoder: &mut CommandEncoder,
+        target: &RenderTarget, pixel: &RenderTarget, mask: &RenderTarget,
+        blend: Blend, alpha: f32, requested: CoverageBound) -> Result<()>
     {
         self.check_encoder(encoder)?;
         self.check_target(target)?;
@@ -2329,6 +2634,10 @@ impl Renderer {
             ensure!(!Rc::ptr_eq(&target.tex.native, &source.tex.native),
                 "group composite cannot sample its active target");
         }
+        let requested = group_composite_coverage(group_owner_coverage(encoder, pixel, mask, requested), blend);
+        let Some(vertices) = group_composite_vertices(requested, physical, [1., 1., 1., alpha]) else {
+            return Ok(());
+        };
         let same_target = encoder.open.as_ref().is_some_and(|open|
             Rc::ptr_eq(open, &target.tex.native));
         if !same_target { encoder.close_pass(); }
@@ -2353,8 +2662,13 @@ impl Renderer {
                 self.white.native.clone(), [0.; 8])
         };
         if !open { commands.push(Command::Begin { target: target.tex.native.clone(), clear: None }); }
+        if matches!(requested, CoverageBound::Rect { .. }) {
+            commands.push(Command::GroupCut(coverage::GroupCut::new(
+                [pixel.tex.native.clone(), mask.tex.native.clone()], [1.0, 1.0, 1.0, alpha])));
+        }
         commands.push(Command::Draw {
-            vertices: fullscreen_verts([1., 1., 1., alpha]).to_vec(), shader, blend: native_blend,
+            work: executed_work::DrawWork::pending(),
+            vertices, shader, blend: native_blend,
             textures: [Some(pixel.tex.native.clone()), Some(second), Some(third), Some(self.soft_lut.clone())],
             params,
         });
@@ -2412,6 +2726,7 @@ impl Renderer {
                 clear: None,
             },
             Command::Draw {
+                work: executed_work::DrawWork::pending(),
                 vertices: fullscreen_verts([1.0; 4]).to_vec(),
                 shader: EffectShader::Transition,
                 blend: EffectBlend::Opaque,
@@ -2485,14 +2800,19 @@ impl Renderer {
             params.iter().all(|v| v.is_finite()) && params[3] < 2_147_483_648.0,
             "blur parameters overflow their native representation"
         );
+        let shader = if knife_perf::optimizations::enabled(knife_perf::optimizations::BLUR_WEIGHTS)
+            && params[3] <= 16.0 && self.device.call(|g| g.shader_available(53))? {
+            EffectShader::BlurWeights
+        } else { EffectShader::Blur };
         encoder.append(vec![
             Command::Begin {
                 target: dst.tex.native.clone(),
                 clear: None,
             },
             Command::Draw {
+                work: executed_work::DrawWork::pending(),
                 vertices: fullscreen_verts([1.0; 4]).to_vec(),
-                shader: EffectShader::Blur,
+                shader,
                 blend: EffectBlend::Opaque,
                 textures: [
                     Some(src.native.clone()),
@@ -2548,7 +2868,6 @@ impl Renderer {
             "target copy source and destination alias"
         );
         encoder.close_pass();
-        dst.tex.native.changed();
         encoder.append(vec![Command::Copy {
             metric: Metric::CopyTarget,
             src: src.tex.native.clone(),
@@ -2565,6 +2884,8 @@ impl Renderer {
             } else { Vec::new() },
             vertex_bytes: 0,
             open: None,
+            coverage_id: coverage::encoder_id(),
+            coverage_open: None,
         }
     }
 
@@ -2584,9 +2905,23 @@ impl Renderer {
     /// Native upload/pass failures are propagated, never retried as pressure.
     pub fn try_present_with_admission(
         &mut self,
-        mut encoder: CommandEncoder,
+        encoder: CommandEncoder,
         canvas: &RenderTarget,
         mut admit: impl FnMut(&mut dyn FnMut() -> Result<()>) -> Result<()>,
+    ) -> Result<()> {
+        self.try_present_with_recovery(encoder, canvas, |operation, reason| {
+            if reason == FrameAdmissionReason::AllocationRetry { return Ok(false); }
+            admit(operation).map(|_| true)
+        })
+    }
+
+    /// Escalate actual allocation pressure once per frame to game-owned caches.
+    /// Decoded bytes and the complete frame's pinned owners survive the retry.
+    pub fn try_present_with_recovery(
+        &mut self,
+        mut encoder: CommandEncoder,
+        canvas: &RenderTarget,
+        mut admit: impl FnMut(&mut dyn FnMut() -> Result<()>, FrameAdmissionReason) -> Result<bool>,
     ) -> Result<()> {
         self.check_encoder(&encoder)?;
         self.check_target(canvas)?;
@@ -2601,11 +2936,13 @@ impl Renderer {
         }
         #[cfg(target_os = "vita")]
         let exec_start = std::time::Instant::now();
+        coverage::before_submit(&mut encoder.commands, encoder.coverage_id);
         if let Err(error) = execute_with_admission(&self.device, &encoder.commands, &mut admit) {
             #[cfg(target_os = "vita")]
             menu_draw_diagnostic::frame_pressure(&encoder.commands);
             return Err(error);
         }
+        coverage::finish(&encoder.commands, encoder.coverage_id, true);
         #[cfg(target_os = "vita")]
         frame_metrics::add(&frame_metrics::EXEC_US, exec_start);
         if !self.hidden {
@@ -2662,7 +2999,7 @@ fn make_texture(
     linear: bool,
     render_target: bool,
 ) -> Result<TexRef> {
-    make_texture_inner(device, logical, physical, bytes, format, srgb, linear, render_target, true)
+    make_texture_inner(device, logical, physical, bytes, format, srgb, linear, render_target, true, &HashSet::new())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2676,6 +3013,7 @@ fn make_texture_inner(
     linear: bool,
     render_target: bool,
     reclaim: bool,
+    pinned: &HashSet<*const NativeTexture>,
 ) -> Result<TexRef> {
     let srgb = false;
     ensure!(
@@ -2701,10 +3039,10 @@ fn make_texture_inner(
     ensure!(!indexed || lossless_pixels::palette_colors(w,h,bytes.unwrap_or_default()).is_some(),"palette exceeds 256 complete RGBA colours");
     let allocation = storage_allocation_bytes(physical, bpp,indexed)?;
     if reclaim {
-        reserve_cdram(device, allocation, 0, &HashSet::new())?;
+        reserve_cdram(device, allocation, 0, pinned)?;
     }
-    let id = device
-        .call(|g| g.create_texture_ex(bytes, w, h, stride, format, srgb, linear, render_target))?;
+    let id = allocate_texture_with_recovery(device, pinned,
+        |g| g.create_texture_ex(bytes, w, h, stride, format, srgb, linear, render_target))?;
     let native = Rc::new(NativeTexture {
             device: device.clone(),
             id: RefCell::new(Some(id)),
@@ -2713,7 +3051,8 @@ fn make_texture_inner(
             srgb,
             render_target,
             deferred: None,
-            last_used: Cell::new(0), content_version: Cell::new(0), rebuild_us: Cell::new(0),
+            last_used: Cell::new(0), content_version: Cell::new(0),
+            coverage: Cell::new(coverage::Stamp::unknown(0)), rebuild_us: Cell::new(0),
         });
     #[cfg(target_os = "vita")]
     menu_draw_diagnostic::texture("CREATE", &native, "");
@@ -2721,6 +3060,7 @@ fn make_texture_inner(
         native,
         width: logical[0],
         height: logical[1],
+        sparse_coverage: None,
     }))
 }
 
@@ -2735,6 +3075,35 @@ fn select_ps_fetch(op: PsOp, general: bool, normal: bool,
     else if general { Some(EffectShader::PsFetch) } else { None }
 }
 
+// Fixed variants keep the precision of the selected baseline. No scene/asset gate.
+const MATERIAL_PS_SHADERS: [EffectShader;17] = [EffectShader::PsMaterial88,EffectShader::PsMaterial89,EffectShader::PsMaterial90,EffectShader::PsMaterial91,EffectShader::PsMaterial92,EffectShader::PsMaterial93,EffectShader::PsMaterial94,EffectShader::PsMaterial95,EffectShader::PsMaterial96,EffectShader::PsMaterial97,EffectShader::PsMaterial98,EffectShader::PsMaterial99,EffectShader::PsMaterial100,EffectShader::PsMaterial101,EffectShader::PsMaterial102,EffectShader::PsMaterial103,EffectShader::PsMaterial104];
+fn material_variant(q: &Quad, op: PsOp, base: EffectShader) -> Option<EffectShader> {
+    if !matches!(q.shade, Shade::Sprite | Shade::Fill | Shade::NoAlpha)
+        || q.rule.is_some() || q.soft.is_some() || q.masked { return None; }
+    let index = match op { PsOp::Add=>Some(0), PsOp::Dodge=>Some(1),
+        PsOp::DodgeAlpha=>Some(2), PsOp::Overlay=>Some(3), _=>None };
+    let plain=q.haze.iter().flatten().all(|value| *value==0.0);
+    if let Some(index)=index {
+        if !plain { return Some(MATERIAL_PS_SHADERS[8+index]); }
+        let expected=[EffectShader::PsHalf1,EffectShader::PsHalf6,
+            EffectShader::PsPlain7,EffectShader::PsHalf13][index];
+        if base==expected {
+            let shade=match q.shade { Shade::Fill=>0, Shade::NoAlpha=>1, _=>return None };
+            return Some(MATERIAL_PS_SHADERS[index*2+shade]);
+        }
+    }
+    if plain {
+        for (index, operation) in [3u32,4,5,11,14].into_iter().enumerate() {
+            if op as u32==operation && base as u32==63+operation {
+                return Some(MATERIAL_PS_SHADERS[12+index]);
+            }
+        }
+    }
+    None
+}
+
+const ALL_PS_SHADERS:[EffectShader;24]=[EffectShader::PsAll1,EffectShader::PsAll2,EffectShader::PsAll3,EffectShader::PsAll4,EffectShader::PsAll5,EffectShader::PsAll6,EffectShader::PsAll7,EffectShader::PsAll8,EffectShader::PsAll9,EffectShader::PsAll10,EffectShader::PsAll11,EffectShader::PsAll12,EffectShader::PsAll13,EffectShader::PsAll14,EffectShader::PsAll15,EffectShader::PsAll16,EffectShader::PsAll17,EffectShader::PsAll18,EffectShader::PsAll19,EffectShader::PsAll20,EffectShader::PsAll21,EffectShader::PsAll22,EffectShader::PsAll23,EffectShader::PsAll24];
+
 fn select_group_ps_fetch(op: PsOp, general: bool, normal: bool, group_normal: bool) -> Option<EffectShader> {
     if op == PsOp::Normal && group_normal { Some(EffectShader::PsGroup19) }
     else { select_ps_fetch(op, general, normal, false, false, false) }
@@ -2742,6 +3111,10 @@ fn select_group_ps_fetch(op: PsOp, general: bool, normal: bool, group_normal: bo
 
 fn plain_ps_source(q: &Quad) -> bool {
     q.shade == Shade::Sprite && plain_material(q)
+}
+
+fn plain_material_ps_source(q: &Quad) -> bool {
+    matches!(q.shade, Shade::Sprite | Shade::Fill | Shade::NoAlpha) && plain_material(q)
 }
 
 fn plain_material(q: &Quad) -> bool {
@@ -2783,18 +3156,8 @@ fn native_allocation_bytes([width, height]: [u32; 2], bpp: u32) -> Result<usize>
         .context("native texture allocation exceeds address space")?).map_err(anyhow::Error::msg)? as usize)
 }
 
-/// Reclaim idle atlases against both cache policy and measured native headroom.
-/// Reserve actual native pixel storage, rather than treating a free-byte query
-/// as an allocation guarantee. Native storage includes pitch, pool pages and
-/// kernel alignment. Only clean CDRAM pressure permits bounded reclamation;
-/// descriptor or teardown errors retain normal fail-closed RAII handling.
-#[derive(Debug)]
-struct ImageMemoryPressure;
-impl std::fmt::Display for ImageMemoryPressure {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("image memory pressure") }
-}
-impl std::error::Error for ImageMemoryPressure {}
-
+/// Reserve physical native storage (including pool pages), then reclaim idle
+/// sources under pressure. Driver/descriptor failures are never retryable.
 fn reserve_cdram(
     device: &Device,
     peak: usize,
@@ -2824,6 +3187,21 @@ fn reserve_cdram(
     // headroom must not repeatedly walk every registered logical texture.
     #[cfg(test)]
     device.admission_scans.set(device.admission_scans.get() + 1);
+    for victim in evictable_deferred(device, pinned) {
+        evict_deferred(device, &victim, pinned.len())?;
+        device.call(|g| g.reclaim_retired(true))?;
+        if fits_cache()? && try_storage()? { return Ok(()); }
+    }
+    if !fits_cache()? {
+        return Err(anyhow!("deferred texture budget has no evictable atlas: {} + {cache_growth} > {budget}",
+            device.resident_deferred_bytes.get()).context(TextureMemoryPressure));
+    }
+    let available = device.call(|g| g.available_cdram())?;
+    Err(anyhow!("native CDRAM storage has no evictable atlas: allocation {peak}, reported free {available}; physical-page admission failed")
+        .context(TextureMemoryPressure))
+}
+
+fn evictable_deferred(device: &Device, pinned: &HashSet<*const NativeTexture>) -> Vec<Rc<NativeTexture>> {
     let mut victims: Vec<_> = device.deferred.borrow().iter().filter_map(Weak::upgrade)
         .filter(|texture| !pinned.contains(&Rc::as_ptr(texture)) && texture.id.borrow().is_some()).collect();
     if knife_perf::optimizations::enabled(knife_perf::optimizations::GRADE_CACHE) {
@@ -2836,36 +3214,58 @@ fn reserve_cdram(
             (std::cmp::Reverse(age_band), texture.rebuild_us.get().min(2_000_000), texture.last_used.get())
         });
     } else { victims.sort_by_key(|texture| texture.last_used.get()); }
-    let mut victims = victims.into_iter();
-    loop {
-        let cache_fits = fits_cache()?;
-        if cache_fits && admitted { return Ok(()); }
-        let Some(victim) = victims.next() else {
-            if !cache_fits {
-                return Err(anyhow::Error::new(ImageMemoryPressure).context(format!(
-                    "deferred texture budget has no evictable atlas: {} + {cache_growth} > {budget}",
-                    device.resident_deferred_bytes.get())));
-            }
-            let available = device.call(|g| g.available_cdram())?;
-            return Err(anyhow::Error::new(ImageMemoryPressure).context(format!(
-                "native CDRAM storage has no evictable atlas: allocation {peak}, reported free {available}; physical-page admission failed")));
-        };
-        let id = victim.id.borrow_mut().take();
-        if let Some(id) = id {
-            let evict = Scope::new(Metric::DeferredEvict);
-            let bytes = victim.allocation_bytes()?;
-            #[cfg(target_os = "vita")]
-            menu_draw_diagnostic::residency("EVICT", &victim, pinned.len());
-            device.retire(&id);
-            // An uncertain native retirement poisons subsequent allocation;
-            // never pretend that a failed release recovered this memory.
-            device.drain()?;
-            victim.release_resident_charge()?;
-            evict.finish_hot(victim.deferred.as_ref().map_or("unknown", |s| &s.label), bytes as u64, 0);
-            device.call(|g| g.reclaim_retired(true))?;
-            admitted = fits_cache()? && try_storage()?;
-        }
+    victims
+}
+
+fn evict_deferred(device: &Device, victim: &NativeTexture, _pinned_count: usize) -> Result<()> {
+    let id = victim.id.borrow_mut().take();
+    if let Some(id) = id {
+        let evict = Scope::new(Metric::DeferredEvict);
+        let bytes = victim.allocation_bytes()?;
+        #[cfg(target_os = "vita")]
+        menu_draw_diagnostic::residency("EVICT", victim, _pinned_count);
+        device.retire(&id);
+        // An uncertain native retirement poisons subsequent allocation;
+        // never pretend that a failed release recovered this memory.
+        device.drain()?;
+        victim.release_resident_charge()?;
+        evict.finish_hot(victim.deferred.as_ref().map_or("unknown", |s| &s.label), bytes as u64, 0);
     }
+    Ok(())
+}
+
+/// A free-memory query cannot reserve a contiguous kernel block. Recover only
+/// from an explicit native allocation failure: one completion drain, then one
+/// retry per idle residency victim. Inputs/decoded pixels stay borrowed, and
+/// every texture required by the submitted frame stays pinned throughout.
+fn allocate_texture_with_recovery(device: &Device, pinned: &HashSet<*const NativeTexture>,
+    mut allocate: impl FnMut(&mut Gxm) -> std::result::Result<TextureId, String>) -> Result<TextureId> {
+    let mut error = match device.call(&mut allocate) {
+        Ok(id) => return Ok(id),
+        Err(error) => error,
+    };
+    if !device.gxm.borrow().texture_allocation_failed() { return Err(error); }
+    device.call(|g| g.reclaim_retired(true)).context("recovering native texture allocation")?;
+    match device.call(&mut allocate) {
+        Ok(id) => return Ok(id),
+        Err(next) => error = next,
+    }
+    if !device.gxm.borrow().texture_allocation_failed() { return Err(error); }
+    let mut attempts = 2;
+    // A persistent driver failure must not churn the complete cache or stall
+    // the main thread indefinitely. Ordinary successful allocations skip this.
+    for victim in evictable_deferred(device, pinned).into_iter().take(8) {
+        evict_deferred(device, &victim, pinned.len())?;
+        device.call(|g| g.reclaim_retired(true)).context("retiring idle texture for allocation recovery")?;
+        attempts += 1;
+        match device.call(&mut allocate) {
+            Ok(id) => return Ok(id),
+            Err(next) => error = next,
+        }
+        if !device.gxm.borrow().texture_allocation_failed() { return Err(error); }
+    }
+    Err(error.context(format!("native texture allocation failed after {attempts} bounded attempts"))
+        .context(TextureMemoryPressure))
 }
 
 fn layout_bytes(width: u32, height: u32, bpp: u32, stride: u32) -> Result<usize> {
@@ -2879,6 +3279,12 @@ fn layout_bytes(width: u32, height: u32, bpp: u32, stride: u32) -> Result<usize>
     ensure!(stride >= row, "texture stride is smaller than its row");
     let length = u64::from(height - 1) * u64::from(stride) + u64::from(row);
     Ok(usize::try_from(length).context("texture allocation exceeds address space")?)
+}
+
+fn admit_deferred_upload(device: &Device, allocation: usize,
+    pinned: &HashSet<*const NativeTexture>, admit: &mut FrameAdmission<'_>) -> Result<()> {
+    admit(&mut || reserve_cdram(device, allocation, allocation, pinned),
+        FrameAdmissionReason::Reservation).map(|_| ())
 }
 
 /// Pin the complete command list before issuing any game render pass. The LRU
@@ -2900,7 +3306,7 @@ fn prepare_deferred(device: &Device, commands: &[Command], admit: &mut FrameAdmi
                 for texture in textures.iter().flatten() { add(texture); }
             }
             Command::Copy { src, dst, .. } => { add(src); add(dst); }
-            Command::End => {},
+            Command::End | Command::GroupCut(_) => {},
         }
     }
     let mut required = required.into_iter().map(|texture| {
@@ -2934,6 +3340,7 @@ fn prepare_deferred(device: &Device, commands: &[Command], admit: &mut FrameAdmi
         device.preparation_sorts.set(device.preparation_sorts.get() + 1);
         required.sort_by_key(|(allocation, _)| std::cmp::Reverse(*allocation));
     }
+    let mut allocation_recovery_used = false;
     for (allocation, texture) in required {
         #[cfg(target_os = "vita")]
         let _item = deferred_metrics::Item::start();
@@ -2952,10 +3359,12 @@ fn prepare_deferred(device: &Device, commands: &[Command], admit: &mut FrameAdmi
                     ensure!(GxtDescriptor::from_texture(&gxt) == *info,
                         "deferred GXT descriptor changed for {}", source.label);
                     // Validate everything before reclaiming another texture.
-                    admit(&mut || reserve_cdram(device, allocation, allocation, &pinned))
+                    admit_deferred_upload(device, allocation, &pinned, admit)
                         .with_context(|| format!("preparing GXT atlas {}", source.label))?;
                     let upload_start = std::time::Instant::now();
-                    let uploaded = device.call(|g| g.create_gxt_texture(view.file, false, true));
+                    let uploaded = retry_frame_allocation(device, admit, &mut allocation_recovery_used, ||
+                        allocate_texture_with_recovery(device, &pinned,
+                            |g| g.create_gxt_texture(view.file, false, true)));
                     #[cfg(target_os = "vita")]
                     deferred_metrics::add(&deferred_metrics::UPLOAD_US, upload_start.elapsed());
                     uploaded.with_context(|| format!("uploading GXT atlas {}", source.label))
@@ -2995,10 +3404,11 @@ fn prepare_deferred(device: &Device, commands: &[Command], admit: &mut FrameAdmi
                 ensure!(lossless_pixels::opaque_rgba(width,height,&pixels),"opaque reload changed alpha for {}",source.label);
                 TextureFormat::Rgb8FromRgba
             }else{TextureFormat::Rgba8};
-            admit(&mut || reserve_cdram(device, allocation, allocation, &pinned))
+            admit_deferred_upload(device, allocation, &pinned, admit)
                 .with_context(|| format!("preparing native atlas {}", source.label))?;
-            let uploaded = make_texture_inner(&texture.device, texture.size, texture.size,
-                Some(&pixels), format, false, true, false, false)
+            let uploaded = retry_frame_allocation(device, admit, &mut allocation_recovery_used, ||
+                make_texture_inner(&texture.device, texture.size, texture.size,
+                    Some(&pixels), format, false, true, false, false, &pinned))
                 .with_context(|| format!("uploading native atlas {}", source.label))?;
             drop(pixels);
             let id = uploaded.native.id.borrow_mut().take()
@@ -3012,8 +3422,34 @@ fn prepare_deferred(device: &Device, commands: &[Command], admit: &mut FrameAdmi
     Ok(())
 }
 
+/// A successful free-byte query does not guarantee a contiguous native block.
+/// Only allocation pressure reaches this retry; source, upload and driver
+/// errors retain their original failure path. Never re-read/decode the image.
+fn retry_frame_allocation<T>(device: &Device, admit: &mut FrameAdmission<'_>, used: &mut bool,
+    mut allocate: impl FnMut() -> Result<T>) -> Result<T>
+{
+    let error = match allocate() { Ok(value) => return Ok(value), Err(error) => error };
+    if *used || !is_texture_memory_pressure(&error) { return Err(error); }
+    *used = true;
+    let mut recovered = None;
+    let handled = admit(&mut || {
+        device.call(|g| g.reclaim_retired(true))?;
+        recovered = Some(allocate()?);
+        Ok(())
+    }, FrameAdmissionReason::AllocationRetry)?;
+    if !handled { return Err(error); }
+    recovered.context("allocation recovery did not execute its operation")
+}
+
+pub fn is_texture_memory_pressure(error: &anyhow::Error) -> bool {
+    error.downcast_ref::<TextureMemoryPressure>().is_some()
+}
+
+
 fn execute(device: &Device, commands: &[Command]) -> Result<()> {
-    execute_with_admission(device, commands, &mut |reserve| reserve())
+    execute_with_admission(device, commands, &mut |reserve, reason| {
+        if reason == FrameAdmissionReason::AllocationRetry { Ok(false) } else { reserve().map(|_| true) }
+    })
 }
 
 /// Frame submission breakdown: how much of render_us went into executing recorded
@@ -3134,7 +3570,7 @@ fn scene_kind(target: &NativeTexture) -> u32 {
 }
 
 fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut FrameAdmission<'_>) -> Result<()> {
-    prepare_deferred(device, commands, admit)?;
+    prepare_deferred(device, commands, admit).context(FramePreparationError)?;
     // Preparation may submit nested bake batches. Reserve this complete batch
     // afterwards, including the final display clear and six present vertices.
     let mut basic_quads = 2usize;
@@ -3164,6 +3600,7 @@ fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut Fra
         let mut last_pass_label: Option<String> = None;
         for (_command_index, command) in commands.iter().enumerate() {
             let outcome = (|| match command {
+                Command::GroupCut(_) => Ok(()),
                 Command::Begin { target, clear } => {
                     if open {
                         return Err("encoder attempted nested GXM render passes".into());
@@ -3175,6 +3612,7 @@ fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut Fra
                     for next in &commands[_command_index + 1..] {
                         match next {
                             Command::End | Command::Begin { .. } | Command::Copy { .. } => break,
+                            Command::GroupCut(_) => {},
                             Command::Draw { textures, shader, blend, .. } => {
                                 if *shader == EffectShader::Alter { kind = 9; }
                                 else if *blend == EffectBlend::MaskAlpha { kind = 4; }
@@ -3230,6 +3668,7 @@ fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut Fra
                     ended
                 }
                 Command::Draw {
+                    work,
                     vertices,
                     shader,
                     blend,
@@ -3253,8 +3692,6 @@ fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut Fra
                     #[cfg(target_os = "vita")]
                     let diagnostic_draw = menu_draw_diagnostic::draw_begin(device, _command_index,
                         vertices, *shader, *blend, textures, &ids, *params, diagnostic_target);
-                    if matches!(*shader, EffectShader::Ps | EffectShader::PsFetch | EffectShader::PsFetch19 | EffectShader::PsGroup19 | EffectShader::PsFetch11 | EffectShader::PsFetch13 | EffectShader::PsPlain19 | EffectShader::PsFetch2) || params[7] == -18.0 { knife_perf::record_ps(params[0] as u32); }
-                    if *shader == EffectShader::PsChain2 { knife_perf::record_ps(params[0] as u32); knife_perf::record_ps(params[1] as u32); }
                     let result = g.draw_effect(
                         vertices,
                         *shader,
@@ -3262,6 +3699,9 @@ fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut Fra
                         std::array::from_fn(|i| ids[i].as_ref()),
                         *params,
                     );
+                    if result.is_ok() {
+                        executed_work::record_success(*work);
+                    }
                     #[cfg(target_os = "vita")]
                     menu_draw_diagnostic::draw_end(diagnostic_draw, &result);
                     result
@@ -3389,6 +3829,30 @@ fn quad_vertices_inner(q: &Quad, [tw, th]: [f32; 2], scale: [f32; 2], mut vertic
         soft,
     };
     vertices.clear();
+    if knife_perf::optimizations::enabled(knife_perf::optimizations::SPARSE_COVERAGE)
+        && q.tex.sparse_coverage.is_some()
+    {
+        if let Some(rectangles) = sparse_coverage::rectangles(q) {
+            vertices.try_reserve(rectangles.len() * 6)
+                .context("reserving sparse quad vertices")?;
+            let [w, h] = sparse_coverage::IMG0436_PHYSICAL.map(|v| v as f32);
+            for &[x0, y0, x1, y1] in rectangles {
+                let uv = [[f32::from(x0) / w, f32::from(y0) / h],
+                    [f32::from(x1) / w, f32::from(y0) / h],
+                    [f32::from(x1) / w, f32::from(y1) / h],
+                    [f32::from(x0) / w, f32::from(y1) / h]];
+                let p = uv.map(|uv| mk(sparse_coverage::point(q, uv)));
+                vertices.extend_from_slice(&[p[0], p[1], p[2], p[0], p[2], p[3]]);
+            }
+            ensure!(vertices.iter().all(|v| v.pos.iter().chain(v.uv.iter()).all(|x| x.is_finite())),
+                "sparse interpolation overflowed its native coordinates");
+            knife_perf::add(Metric::SparseCoverageHit,
+                (vertices.len() * std::mem::size_of::<Vertex>()) as u64, vertices.len() as u64);
+            knife_perf::add(Metric::SparseCoverageTiles, 0, rectangles.len() as u64);
+            return Ok(vertices);
+        }
+        knife_perf::add(Metric::SparseCoverageFallback, 0, 1);
+    }
     vertices
         .try_reserve(poly.len().saturating_sub(2) * 3)
         .context("reserving clipped quad vertices")?;
@@ -3457,6 +3921,124 @@ fn scene_size(width: u32, height: u32) -> [u32; 2] {
     [width.div_ceil(divisor).max(1), height.div_ceil(divisor).max(1)]
 }
 
+fn group_owner_coverage(encoder: &CommandEncoder, pixel: &RenderTarget, mask: &RenderTarget,
+    requested: CoverageBound) -> CoverageBound
+{
+    if !knife_perf::optimizations::enabled(knife_perf::optimizations::GROUP_BOUNDS) { return CoverageBound::Full; }
+    let owner_bound = coverage::intersection(pixel.tex.native.coverage_for(encoder.coverage_id),
+        mask.tex.native.coverage_for(encoder.coverage_id));
+    // Full is the legacy caller's request, so it automatically gets the known
+    // producer coverage. Explicit Unknown always retains its full fallback.
+    match requested {
+        CoverageBound::Full => owner_bound,
+        CoverageBound::Unknown => CoverageBound::Unknown,
+        _ if matches!(owner_bound, CoverageBound::Unknown) => CoverageBound::Unknown,
+        _ => coverage::intersection(requested, owner_bound),
+    }
+}
+
+fn group_composite_coverage(requested: CoverageBound, blend: Blend) -> CoverageBound {
+    // Bounds describe the producer's nonzero source footprint. Opaque writes
+    // transparent black outside it; MaskAlpha clears destination alpha there.
+    // PS modes have their own opacity/alpha semantics, so keep their complete
+    // original write. This applies to Empty as well as Rect.
+    let neutral_transparent_source = matches!(blend,
+        Blend::Alpha | Blend::Add | Blend::Sub | Blend::Multiply | Blend::Screen
+        | Blend::Over | Blend::Footprint);
+    if knife_perf::optimizations::enabled(knife_perf::optimizations::GROUP_BOUNDS)
+        && neutral_transparent_source && !matches!(requested, CoverageBound::Empty) {
+        requested
+    } else {
+        // An elided draw has no retained fallback command to restore if a source
+        // is mutated after recording. Keep Empty's complete final write for now.
+        CoverageBound::Full
+    }
+}
+
+/// Build the final composite geometry with the original canvas-to-source UV
+/// mapping. Invalid or degenerate rectangles deliberately use the full geometry
+/// so a bad optional bound cannot erase a group's output.
+fn group_composite_vertices(
+    coverage: CoverageBound,
+    physical: [u32; 2],
+    color: [f32; 4],
+) -> Option<Vec<Vertex>> {
+    let CoverageBound::Rect { x, y, width, height } = coverage else {
+        return (!matches!(coverage, CoverageBound::Empty))
+            .then(|| fullscreen_verts(color).to_vec());
+    };
+    let [canvas_w, canvas_h] = physical;
+    let Some(x_end) = x.checked_add(width) else {
+        return Some(fullscreen_verts(color).to_vec());
+    };
+    let Some(y_end) = y.checked_add(height) else {
+        return Some(fullscreen_verts(color).to_vec());
+    };
+    if canvas_w == 0 || canvas_h == 0 || x >= canvas_w || y >= canvas_h {
+        return Some(fullscreen_verts(color).to_vec());
+    }
+    let x_end = x_end.min(canvas_w);
+    let y_end = y_end.min(canvas_h);
+    if x >= x_end || y >= y_end {
+        return Some(fullscreen_verts(color).to_vec());
+    }
+    let x0 = (x as f32 / canvas_w as f32) * 2.0 - 1.0;
+    let x1 = (x_end as f32 / canvas_w as f32) * 2.0 - 1.0;
+    let y0 = 1.0 - (y as f32 / canvas_h as f32) * 2.0;
+    let y1 = 1.0 - (y_end as f32 / canvas_h as f32) * 2.0;
+    let u0 = x as f32 / canvas_w as f32;
+    let u1 = x_end as f32 / canvas_w as f32;
+    let v0 = y as f32 / canvas_h as f32;
+    let v1 = y_end as f32 / canvas_h as f32;
+    let mut vertices = fullscreen_verts(color).to_vec();
+    for vertex in &mut vertices {
+        let left = vertex.pos[0] < 0.0;
+        let top = vertex.pos[1] > 0.0;
+        vertex.pos[0] = if left { x0 } else { x1 };
+        vertex.pos[1] = if top { y0 } else { y1 };
+        // Preserve the source's full-canvas mapping: this destination region
+        // samples its corresponding source rectangle instead of stretching
+        // the entire source into the clipped write area.
+        vertex.uv = [if left { u0 } else { u1 }, if top { v0 } else { v1 }];
+    }
+    Some(vertices)
+}
+
+fn group_composite_quad(
+    tex: TexRef,
+    logical_w: u32,
+    logical_h: u32,
+    physical: [u32; 2],
+    coverage: CoverageBound,
+    blend: Blend,
+    alpha: f32,
+) -> Quad {
+    let [pw, ph] = physical;
+    let (x, y, w, h, u0, v0, u1, v1) = match coverage {
+        CoverageBound::Rect { x, y, width, height }
+            if pw != 0 && ph != 0 && width > 0 && height > 0 && x < pw && y < ph
+                && x.checked_add(width).is_some() && y.checked_add(height).is_some() => {
+                let x1 = x.checked_add(width).unwrap().min(pw);
+                let y1 = y.checked_add(height).unwrap().min(ph);
+                if x1 <= x || y1 <= y {
+                    (0.0, 0.0, logical_w as f32, logical_h as f32, 0.0, 0.0, 1.0, 1.0)
+                } else {
+                    (x as f32 * logical_w as f32 / pw as f32,
+                     y as f32 * logical_h as f32 / ph as f32,
+                     (x1 - x) as f32 * logical_w as f32 / pw as f32,
+                     (y1 - y) as f32 * logical_h as f32 / ph as f32,
+                     x as f32 / pw as f32, y as f32 / ph as f32,
+                     x1 as f32 / pw as f32, y1 as f32 / ph as f32)
+                }
+            }
+        _ => (0.0, 0.0, logical_w as f32, logical_h as f32, 0.0, 0.0, 1.0, 1.0),
+    };
+    let mut quad = Quad::rect(tex, [x, y, w, h], [1.0, 1.0, 1.0, alpha])
+        .with_uv_rect(u0, v0, u1, v1);
+    quad.blend = blend;
+    quad
+}
+
 fn fullscreen_verts(color: [f32; 4]) -> [Vertex; 6] {
     let v = |x, y, u, w| Vertex {
         pos: [x, y],
@@ -3482,9 +4064,26 @@ mod test_backend;
 #[cfg(all(test, not(target_os = "vita")))]
 #[path = "vita_tests.rs"]
 mod tests;
+#[cfg(all(test, not(target_os = "vita")))]
+#[path = "vita_group_bounds_tests.rs"]
+mod group_bounds_tests;
+#[cfg(all(test, not(target_os = "vita")))]
+#[path = "vita_blur_weights_tests.rs"]
+mod blur_weights_tests;
+#[cfg(all(test, not(target_os = "vita")))]
+#[path = "vita_work_tests.rs"]
+mod work_tests;
 
 /// Actual fixed physical scene and composite dimensions used by the renderer.
 #[cfg(any(target_os = "vita", test))]
 pub fn performance_dimensions() -> ([u32; 2], [u32; 2]) {
     (scene_size(CANVAS_W, CANVAS_H), composite_physical(CANVAS_W, CANVAS_H))
 }
+
+#[cfg(all(test, not(target_os = "vita")))]
+#[path = "vita_full_ps_tests.rs"]
+mod full_ps_tests;
+
+#[cfg(all(test,not(target_os="vita")))]
+#[path="vita_all_ps_tests.rs"]
+mod all_ps_tests;

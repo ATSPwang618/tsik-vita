@@ -28,7 +28,7 @@ class OfflineShaders(unittest.TestCase):
         self.assertLessEqual(set(re.findall(r'@(?:vertex|fragment)\s+fn\s+(\w+)', wgsl)), compiled)
         ids = [r['shader'] for r in offline.inventory() if r['shader'] is not None]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertTrue(all(i not in ids for i in (24, 27, 29, 30, 31, 63)))
+        self.assertTrue(all(i not in ids for i in (24, 27, 58, 59, 60, 61, 62, 63, 143)))
 
     def test_generated_program_bytes_and_metadata(self):
         text = offline.HEADER.read_text() + offline.HEADER.with_name('shaders.h').read_text()
@@ -38,12 +38,12 @@ class OfflineShaders(unittest.TestCase):
             symbol = 'knife_' + ('' if 'source' in row else 'effects_') + name + '_gxp'
             data = bytes(int(x, 16) for x in re.findall(r'0x([0-9a-f]{2})', arrays[symbol]))
             self.assertEqual(offline.digest(data), row['sha256'], name)
-            metadata = offline.reflect(data, name in ('vs_main', 'quad_v'), 'fetch' in row['entry'])
+            metadata = offline.reflect(data, name in ('vs_main', 'quad_v'), 'KNIFE_RUNTIME_NATIVE_FETCH=1' in row['defines'], row['shader'] == 53)
             self.assertEqual(metadata['primary_instructions'], row['primary_instructions'])
             self.assertTrue(row['repeated_identical'])
             corrupted = bytearray(data); corrupted[64:68] = b'\xff\xff\xff\x7f'
             with self.assertRaises(ValueError):
-                offline.reflect(corrupted, name in ('vs_main', 'quad_v'), 'fetch' in row['entry'])
+                offline.reflect(corrupted, name in ('vs_main', 'quad_v'), 'KNIFE_RUNTIME_NATIVE_FETCH=1' in row['defines'], row['shader'] == 53)
 
     def test_specialization_reduces_compiled_programs(self):
         for row in self.rows.values():
@@ -55,8 +55,8 @@ class OfflineShaders(unittest.TestCase):
                 self.assertNotIn('soft_lut', [p['name'] for p in row['parameters']])
         # Both snapshot and native-fetch versions cover every original PS op.
         for op in range(1, 25):
-            self.assertEqual(self.rows[f'ps_{op}']['shader'], 63 + op)
-            self.assertEqual(self.rows[f'fetch_{op}']['shader'], 87 + op)
+            self.assertEqual(self.rows[f'ps_{op}']['shader'], 143 + op)
+            self.assertEqual(self.rows[f'fetch_{op}']['shader'], 167 + op)
 
 
 if __name__ == '__main__':

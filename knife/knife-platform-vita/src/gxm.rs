@@ -1,5 +1,6 @@
 //! Thread-bound direct GXM ownership, textures, offscreen passes and game effects.
 use knife_render_api::Vertex;
+use knife_render_api::experiments::{BlurWeightCache, BlurWeightResult};
 use crate::gxt::{GxtFormat, GxtTexture};
 use std::{ffi::{c_char, c_void, CStr}, marker::PhantomData, ptr::NonNull, rc::Rc};
 
@@ -7,6 +8,8 @@ unsafe extern "C" {
     fn kv_gxm_create(out: *mut *mut c_void, error: *mut c_char, capacity: u32) -> i32;
     fn kv_gxm_shader_available(g: *mut c_void, shader: u32) -> i32;
     fn kv_gxm_chain_pair_available(g: *mut c_void, first: u32, second: u32) -> i32;
+    fn kv_gxm_set_blur_weights(g: *mut c_void, sigma: f32, half_taps: u32,
+        weights: *const f32, count: u32) -> i32;
     fn kv_gxm_texture_create(g: *mut c_void, rgba: *const u8, width: u32, height: u32,
         stride: u32, out: *mut *mut c_void) -> i32;
     fn kv_gxm_texture_destroy(g: *mut c_void, texture: *mut c_void) -> i32;
@@ -46,6 +49,7 @@ unsafe extern "C" {
     fn kv_gxm_stats(g: *const c_void, stats: *mut GxmStats) -> i32;
     fn kv_gxm_timing(g: *const c_void, timing: *mut GxmTiming) -> i32;
     fn kv_gxm_cdram_available(g: *const c_void, available: *mut u32) -> i32;
+    fn kv_gxm_texture_allocation_failed(g: *const c_void) -> u32;
     fn kv_gxm_error(g: *const c_void) -> *const c_char;
     fn kv_gxm_destroy(g: *mut c_void) -> i32;
 }
@@ -130,6 +134,64 @@ pub enum EffectShader {
     PsChain2 = 27,
     /// Bounds and rim steps/strength are per triangle; RGB24 remains a shared uniform.
     RimTextBatched = 28,
+    /// Specialized op7 with the complete PS source/material and group ABI.
+    PsFetch7 = 29,
+    /// Plain PsOp1 material source (Sprite/Fill/NoAlpha), native destination ABI.
+    PsFetch1 = 30,
+    /// Plain PsOp6 material source (Sprite/Fill/NoAlpha), native destination ABI.
+    PsFetch6 = 31,
+    /// Compiled experimental local-color-half entries; GPU diff admission is separate.
+    PsPlain7 = 48,
+    PsHalf1 = 49, PsHalf6 = 50, PsHalf7 = 51, PsHalf13 = 52,
+    /// Exact tap order and F32 accumulation with a separate bounded weight uniform.
+    BlurWeights = 53,
+    /// Complete PS source contract, with only the operation dispatcher removed.
+    PsFull1 = 54, PsFull6 = 55, PsFull13 = 56,
+    // Fixed-operation full-material shaders; capability bank 1.
+    PsAll1 = 64,
+    PsAll2 = 65,
+    PsAll3 = 66,
+    PsAll4 = 67,
+    PsAll5 = 68,
+    PsAll6 = 69,
+    PsAll7 = 70,
+    PsAll8 = 71,
+    PsAll9 = 72,
+    PsAll10 = 73,
+    PsAll11 = 74,
+    PsAll12 = 75,
+    PsAll13 = 76,
+    PsAll14 = 77,
+    PsAll15 = 78,
+    PsAll16 = 79,
+    PsAll17 = 80,
+    PsAll18 = 81,
+    PsAll19 = 82,
+    PsAll20 = 83,
+    PsAll21 = 84,
+    PsAll22 = 85,
+    PsAll23 = 86,
+    PsAll24 = 87,
+    PsMaterial88 = 88,
+    PsMaterial89 = 89,
+    PsMaterial90 = 90,
+    PsMaterial91 = 91,
+    PsMaterial92 = 92,
+    PsMaterial93 = 93,
+    PsMaterial94 = 94,
+    PsMaterial95 = 95,
+    PsMaterial96 = 96,
+    PsMaterial97 = 97,
+    PsMaterial98 = 98,
+    PsMaterial99 = 99,
+    PsMaterial100 = 100,
+    PsMaterial101 = 101,
+    PsMaterial102 = 102,
+    PsMaterial103 = 103,
+    PsMaterial104 = 104,
+    PsGroup6 = 105,
+    PsGroup8 = 106,
+    PsGroup14 = 107,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
@@ -145,8 +207,10 @@ enum TextureStorage { Linear(u32), Indexed, Movie, Compressed }
 pub struct Gxm {
     pointer: Option<NonNull<c_void>>,
     closing: bool,
+    last_texture_allocation_failed: bool,
     textures: Vec<Option<TextureRecord>>,
     scene_reads: Vec<*const c_void>,
+    blur_weights: BlurWeightCache,
     owner: Rc<()>,
     // The creating thread owns all GXM operations, including Drop.
     _thread_bound: PhantomData<Rc<()>>,
@@ -165,13 +229,13 @@ impl Gxm {
             if let Some(pointer) = NonNull::new(pointer) {
                 // C retained a partial owner. Keep an explicit cleanup guard and
                 // retry its teardown; it must never become a renderable owner.
-                let _cleanup = Self { pointer: Some(pointer), closing: true, textures: Vec::new(), scene_reads: Vec::new(),
+                let _cleanup = Self { pointer: Some(pointer), closing: true, last_texture_allocation_failed: false, textures: Vec::new(), scene_reads: Vec::new(), blur_weights: BlurWeightCache::default(),
                     owner: Rc::new(()), _thread_bound: PhantomData };
             }
             return Err(message);
         }
         let pointer = NonNull::new(pointer).ok_or("GXM returned a null owner")?;
-        Ok(Self { pointer: Some(pointer), closing: false, textures: Vec::new(), scene_reads: Vec::new(), owner: Rc::new(()), _thread_bound: PhantomData })
+        Ok(Self { pointer: Some(pointer), closing: false, last_texture_allocation_failed: false, textures: Vec::new(), scene_reads: Vec::new(), blur_weights: BlurWeightCache::default(), owner: Rc::new(()), _thread_bound: PhantomData })
     }
     fn raw(&self) -> Result<*mut c_void, String> {
         if self.closing { return Err("GXM owner is closing; only cleanup may be retried".into()); }
@@ -186,6 +250,7 @@ impl Gxm {
     }
     pub fn create_texture(&mut self, rgba: &[u8], width: u32, height: u32,
         stride: u32) -> Result<TextureId, String> {
+        self.last_texture_allocation_failed = false;
         if width == 0 || width > 960 || height == 0 || height > 1080
             || stride < width * 4 || stride > 3840 {
             return Err("invalid RGBA texture dimensions or stride".into());
@@ -314,6 +379,7 @@ impl Gxm {
     pub fn create_texture_ex(&mut self, data: Option<&[u8]>, width: u32, height: u32,
         stride: u32, format: TextureFormat, srgb: bool, linear: bool,
         render_target: bool) -> Result<TextureId, String> {
+        self.last_texture_allocation_failed = false;
         let bpp = format.bytes_per_pixel();
         if width == 0 || height == 0 || width > 2048 || height > 2048
             || (bpp != 4 && (srgb || render_target)) {
@@ -328,6 +394,9 @@ impl Gxm {
         let status = unsafe { kv_gxm_texture_create_ex(self.raw()?, data.map_or(std::ptr::null(), |b| b.as_ptr()),
             width, height, stride, format as u32, u32::from(srgb), u32::from(linear),
             u32::from(render_target), &mut texture) };
+        // SAFETY: the owner remains alive after a failed creation/rollback.
+        self.last_texture_allocation_failed = status < 0
+            && unsafe { kv_gxm_texture_allocation_failed(self.raw()?) } != 0;
         self.check(status)?;
         let pointer = NonNull::new(texture).ok_or("GXM returned a null extended texture")?;
         let slot = self.textures.len();
@@ -338,6 +407,7 @@ impl Gxm {
     /// PVRTC4/DXT1/DXT5 payload into immutable, budgeted native storage.
     /// No runtime decompression or RGBA staging allocation is performed.
     pub fn create_gxt_texture(&mut self, file: &[u8], srgb: bool, linear: bool) -> Result<TextureId, String> {
+        self.last_texture_allocation_failed = false;
         let gxt = GxtTexture::parse(file).map_err(|e| e.to_string())?;
         let format = match gxt.format {
             GxtFormat::Pvrtc4 => 0x8100_0000,
@@ -350,6 +420,9 @@ impl Gxm {
         let status = unsafe { kv_gxm_texture_create_compressed(self.raw()?, gxt.data.as_ptr(),
             gxt.data.len() as u32, u32::from(gxt.width), u32::from(gxt.height), format,
             u32::from(srgb), u32::from(linear), &mut texture) };
+        // SAFETY: C owns the failure record, including rollback safety.
+        self.last_texture_allocation_failed = status < 0
+            && unsafe { kv_gxm_texture_allocation_failed(self.raw()?) } != 0;
         self.check(status)?;
         let pointer = NonNull::new(texture).ok_or("GXM returned a null compressed texture")?;
         let slot = self.textures.len();
@@ -357,6 +430,9 @@ impl Gxm {
             height: u32::from(gxt.height), storage: TextureStorage::Compressed }));
         Ok(TextureId { slot, owner: self.owner.clone() })
     }
+    /// True only for an allocation failure with a clean, usable native owner.
+    pub fn texture_allocation_failed(&self) -> bool { self.last_texture_allocation_failed }
+
     fn source_layout(data: &[u8], width: u32, height: u32, stride: u32, bpp: u32) -> Result<(), String> {
         if width == 0 || height == 0 || stride < width * bpp || stride > 8192 {
             return Err("invalid source texture stride or dimensions".into());
@@ -413,6 +489,20 @@ impl Gxm {
         let mut native = [std::ptr::null();4];
         for (i,id) in textures.iter().enumerate() {
             if let Some(id) = id { native[i] = self.texture(id)?.as_ptr().cast_const(); }
+        }
+        if shader == EffectShader::BlurWeights {
+            let n = params[3];
+            if !n.is_finite() || n < 0.0 || n > 16.0 || n.trunc() != n {
+                return Err("blur weight draw exceeds bounded kernel".into());
+            }
+            let sigma = params[2].max(0.01);
+            let BlurWeightResult::Cached(weights) = self.blur_weights.get_or_compute(sigma, n as usize) else {
+                return Err("invalid blur weight group".into());
+            };
+            // SAFETY: native synchronously copies this exact bounded F32 group;
+            // draw scope below uploads it into the shader's separate uniform.
+            self.check(unsafe { kv_gxm_set_blur_weights(self.raw()?, sigma, n as u32,
+                weights.as_ptr(), weights.len() as u32) })?;
         }
         // SAFETY: the shared repr(C) ABI is asserted in knife-render-api and C;
         // all handles are live, the complete slice/params live through synchronous submission.

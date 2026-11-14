@@ -1,0 +1,177 @@
+2026-11-13 local host/build checks. SDK doubles do not execute GPU.
+Negative mutation failures are expected controls, not production failures.
+Logs summarized below; original temporary logs are removed after review.
+
+## arm-build.log
+
+    Finished `vita` profile [optimized] target(s) in 36.17s
+PASS: KNIF00541 ATTRIBUTE2=12; 20 engine-only entries; no game data
+
+## host-default-tests.log
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.71s
+test vita::tests::adopted_raw_and_cpu_baked_cg_reload_without_an_alter_pass ... ok
+test vita::tests::fused_groups_append_to_one_stage_begin_and_keep_newly_opened_pass_owned ... ok
+test vita::tests::native_draw_failure_closes_pass_and_propagates_original_error ... ok
+test vita::tests::ps_snapshots_are_between_passes_and_follow_each_preceding_draw ... ok
+test vita::tests::r8_ignores_srgb_hints_and_numeric_overflow_never_records_a_partial_pass ... ok
+test vita::tests::retained_group_batch_preserves_every_rgba8_node_and_dynamic_pair_while_reducing_stage_passes ... ok
+test vita::tests::stage_prefix_live_target_aliases_nonopaque_alpha_and_unsupported_blends_bypass ... ok
+test vita::tests::stage_prefix_pressure_bypass_and_trim_keep_recorded_texture_ownership_safe ... ok
+test vita::tests::stale_headroom_does_not_bypass_the_deferred_cache_budget ... ok
+test vita::tests::text_cache::tests::text_cache_coverage_over_then_passthrough_matches_direct_rgb_and_keeps_canvas_alpha ... ok
+test vita::tests::text_cache::tests::text_cache_missing_passthrough_shader_keeps_original_glyphs ... ok
+test vita::tests::text_cache::tests::typing_prefixes_survive_reveals_and_finished_run_retires_their_old_surfaces ... ok
+test vita::tests::ui_pass_cache::tests::animated_light_redraws_while_its_unchanged_mask_is_reused ... ok
+test vita::tests::ui_pass_cache::tests::cache_owns_no_gpu_targets_and_bounds_its_metadata ... ok
+test vita::tests::ui_pass_cache::tests::failed_recording_and_target_aliases_do_not_publish_cache_entries ... ok
+test vita::tests::ui_pass_cache::tests::preserve_content_passes_and_disabled_profile_always_take_the_original_path ... ok
+test vita::tests::ui_pass_cache::tests::rule_material_clear_and_external_target_writes_cannot_hit_stale_pixels ... ok
+test vita::tests::ui_pass_cache::tests::source_update_invalidates_both_producers_in_the_same_encoder ... ok
+test vita::tests::ui_pass_cache::tests::static_two_pass_backdrop_reuses_targets_and_preserves_final_fade ... ok
+test result: ok. 208 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.21s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## host-stable-tests.log
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.27s
+test vita_image_cache::tests::failed_admission_returns_last_error_without_negative_cache_and_can_retry ... ok
+test vita_stream_index::tests::custom_paths_use_bounded_positive_and_negative_memo ... ok
+test result: ok. 157 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.86s
+test pcm_cache::tests::sound_cache_bypasses_large_or_pinned_full_entries_without_dropping_the_callers_sound ... ok
+test pcm_cache::tests::sound_cache_entry_limit_also_bounds_negative_lookups ... ok
+test vita::tests::batch_volume_pan_pause_and_finished ... ok
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test file_io::native::tests::positions_above_four_gib_and_negative_relative_offsets_keep_all_bits ... ok
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test vita::tests::adopted_raw_and_cpu_baked_cg_reload_without_an_alter_pass ... ok
+test vita::tests::fused_groups_append_to_one_stage_begin_and_keep_newly_opened_pass_owned ... ok
+test vita::tests::native_draw_failure_closes_pass_and_propagates_original_error ... ok
+test vita::tests::ps_snapshots_are_between_passes_and_follow_each_preceding_draw ... ok
+test vita::tests::r8_ignores_srgb_hints_and_numeric_overflow_never_records_a_partial_pass ... ok
+test vita::tests::retained_group_batch_preserves_every_rgba8_node_and_dynamic_pair_while_reducing_stage_passes ... ok
+test vita::tests::stage_prefix_live_target_aliases_nonopaque_alpha_and_unsupported_blends_bypass ... ok
+test vita::tests::stage_prefix_pressure_bypass_and_trim_keep_recorded_texture_ownership_safe ... ok
+test vita::tests::stale_headroom_does_not_bypass_the_deferred_cache_budget ... ok
+test vita::tests::text_cache::tests::text_cache_coverage_over_then_passthrough_matches_direct_rgb_and_keeps_canvas_alpha ... ok
+test vita::tests::text_cache::tests::text_cache_missing_passthrough_shader_keeps_original_glyphs ... ok
+test vita::tests::text_cache::tests::typing_prefixes_survive_reveals_and_finished_run_retires_their_old_surfaces ... ok
+test vita::tests::ui_pass_cache::tests::animated_light_redraws_while_its_unchanged_mask_is_reused ... ok
+test vita::tests::ui_pass_cache::tests::cache_owns_no_gpu_targets_and_bounds_its_metadata ... ok
+test vita::tests::ui_pass_cache::tests::failed_recording_and_target_aliases_do_not_publish_cache_entries ... ok
+test vita::tests::ui_pass_cache::tests::preserve_content_passes_and_disabled_profile_always_take_the_original_path ... ok
+test vita::tests::ui_pass_cache::tests::rule_material_clear_and_external_target_writes_cannot_hit_stale_pixels ... ok
+test vita::tests::ui_pass_cache::tests::source_update_invalidates_both_producers_in_the_same_encoder ... ok
+test vita::tests::ui_pass_cache::tests::static_two_pass_backdrop_reuses_targets_and_preserves_final_fade ... ok
+test result: ok. 208 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## math-allps.log
+
+green PASS: 1969593 authored-source F32 cases; 121 independent RGBA8 anchors; all 24 compile-time operations
+
+## math-chain.log
+
+green PASS: 400000 ordered OP7 pair cases, 249882 intermediate changes; actual source bodies
+
+## math-material.log
+
+green PASS 400000 material differential cases; half baseline preserved; controlled samples
+RESULT PASS: 1170 checks, 0 failures; actual material C input/options
+
+## native-compressed.log
+
+HOST-ONLY compressed texture boundary: mode=--green snapshot=/mnt/d/AI-CODEX/tsik-vita/.work/vita/gxm-compressed/20261113T210831Z-693
+cc -std=c11 -Wall -Wextra -Werror -g -O1 -fsanitize=address\,undefined -fno-omit-frame-pointer -ffunction-sections -fdata-sections -Wl\,--gc-sections -idirafter /opt/vitasdk/arm-vita-eabi/include -DKV_GXM_BACKEND_SOURCE=\"/mnt/d/AI-CODEX/tsik-vita/.work/vita/gxm-compressed/20261113T210831Z-693/backend/gxm_backend.c\" -MD -MF /mnt/d/AI-CODEX/tsik-vita/.work/vita/gxm-compressed/20261113T210831Z-693/green.d /mnt/d/AI-CODEX/tsik-vita/.work/vita/gxm-compressed/20261113T210831Z-693/gxm_compressed_test.c /mnt/d/AI-CODEX/tsik-vita/.work/vita/gxm-compressed/20261113T210831Z-693/perf_audit.o -Wl\,-Map\,/mnt/d/AI-CODEX/tsik-vita/.work/vita/gxm-compressed/20261113T210831Z-693/green.map -lm -o /mnt/d/AI-CODEX/tsik-vita/.work/vita/gxm-compressed/20261113T210831Z-693/compressed-green 
+RESULT PASS: 95 cases, 1343 checks, 0 failures; real C, actual SDK headers, host stubs
+RESULT PASS: expected RED and actual production GREEN; immutable evidence is in /mnt/d/AI-CODEX/tsik-vita/.work/vita/gxm-compressed/20261113T210831Z-693
+
+## native-copy.log
+
+{"kind":"tiled_target_probe","width":960,"height":540,"tile":32,"padded_bytes":2088960,"padding_bytes":15360,"native_setup":1,"status":0,"pixel_status":0,"max_byte_delta":0,"production_enabled":true,"readback":"gpu_linear_staging","pattern":"rgba_xy_tile_edges","reason":"pixel_probe_passed_tiled_targets_enabled"}
+PASS 96 UI targets with no spare driver sync objects
+PASS 480x270 kind=1 srgb=1 existing=0 failure_stage=0
+PASS 960x540 kind=1 srgb=1 existing=0 failure_stage=0
+PASS 960x540 kind=1 srgb=1 existing=1 failure_stage=0
+PASS 3x17 kind=1 srgb=0 existing=0 failure_stage=0
+PASS 1x1 kind=1 srgb=0 existing=0 failure_stage=0
+PASS 2048x2048 kind=1 srgb=1 existing=0 failure_stage=0
+PASS 960x540 kind=0 srgb=0 existing=0 failure_stage=0
+PASS 3x17 kind=2 srgb=0 existing=0 failure_stage=0
+PASS 480x270 kind=3 srgb=1 existing=0 failure_stage=0
+PASS 3x17 kind=3 srgb=0 existing=1 failure_stage=0
+PASS 960x540 kind=4 srgb=0 existing=0 failure_stage=0
+PASS 960x540 kind=5 srgb=0 existing=0 failure_stage=0
+PASS 960x540 kind=1 srgb=1 existing=0 failure_stage=1
+PASS 960x540 kind=1 srgb=1 existing=0 failure_stage=3
+PASS 960x540 kind=1 srgb=1 existing=0 failure_stage=5
+PASS 960x540 kind=1 srgb=1 existing=0 failure_stage=6
+PASS 960x540 kind=1 srgb=1 existing=0 failure_stage=7
+PASS quad output variants and destination switches
+PASS all effects output variants, cache reuse and release
+PASS native target rejects gamma request
+PASS startup 480x270 srgb=0 gamma_failure=0 storage=512KiB
+PASS native target rejects gamma request
+PASS baked texture attachment release failure_stage=0
+PASS baked texture attachment release failure_stage=8
+PASS baked texture attachment release failure_stage=9
+PASS attachment release rejects active, foreign and unsupported textures
+RESULT PASS: 69 cases, 8901 checks, 0 failures
+
+## native-experiments.log
+
+public-inputs RESULT PASS: 746 checks, 0 failures; production public inputs, no GPU execution
+blur-upload RESULT PASS: 22 checks, 0 failures; production FFI and upload, no GPU execution
+full-ps-inputs RESULT PASS: 11144 checks, 0 failures; full PS source inputs, no GPU execution
+red-internal-id-bypass RESULT FAIL: 746 checks, 16 failures; production public inputs, no GPU execution
+
+## native-inputs.log
+
+FAIL invalid.ps.group-mask-with-negative-zero-rule: expected status -1, got 0
+cc -std=c11 -Wall -Wextra -Werror -g -O2 -fstrict-aliasing -fsanitize=address\,undefined -fno-omit-frame-pointer -ffunction-sections -fdata-sections -Wl\,--gc-sections -idirafter /opt/vitasdk/arm-vita-eabi/include -DKV_GXM_BACKEND_SOURCE=\"/mnt/d/AI-CODEX/tsik-vita/.work/vita/effects-inputs/20261113T210838Z-1283/green/gxm_backend.c\" -MD -MF /mnt/d/AI-CODEX/tsik-vita/.work/vita/effects-inputs/20261113T210838Z-1283/green.d /mnt/d/AI-CODEX/tsik-vita/.work/vita/effects-inputs/20261113T210838Z-1283/effects_inputs_test.c -lm -Wl\,-Map\,/mnt/d/AI-CODEX/tsik-vita/.work/vita/effects-inputs/20261113T210838Z-1283/green.map -o /mnt/d/AI-CODEX/tsik-vita/.work/vita/effects-inputs/20261113T210838Z-1283/effects-green 
+RESULT PASS: 933 cases, 2799 checks, 0 failures; 341 valid, 592 rejected inputs
+RESULT PASS: actual effect input validation and all five negative mutation controls verified.
+
+## native-lossless.log
+
+RESULT PASS: 39 cases, 587 checks, 0 failures; exact C bytes, SDK doubles, no hardware claim
+
+## native-offline.log
+
+PASS: 85 real PC GXP programs, embedded identities and production validator; ProgramCheck mocked, GPU unverified
+
+## native-pool.log
+
+RESULT PASS: 5 cases, 89 checks, 0 failures
+
+## native-reservation.log
+
+RESULT PASS: 12 cases, 154 checks, 0 failures; actual allocator, SDK doubles, no hardware claim
+
+## native-shader-cache.log
+
+RESULT PASS: 58 cases, 3159 checks, 0 failures
+
+## python-replay.log
+
+Ran 15 tests in 0.342s
+OK
+
+## python-tsuki.log
+
+Ran 23 tests in 1.346s
+OK
+
+## shader-build.log
+
+PASS: 166 offline programs match exact sources and generated bytes

@@ -4,7 +4,7 @@
 
 ## 唯一素材树
 
-本地只保留 `dist/TSUKIHIME-RE/assets/`，设备对应 `ux0:data/TSUKIHIME-RE/assets/`。16,764 个数据文件共 2,427,075,112 字节，加 2,762,525 字节清单，约 **2.26 GiB**；相对上一高清包减少 1,878,446,080 字节，约 **1.75 GiB**。
+运行素材位于`dist/TSUKIHIME-RE/assets/`，设备对应`ux0:data/TSUKIHIME-RE/assets/`。16,764个数据文件共3,331,355,176字节，加2,850,320字节清单，约**3.11 GiB**。本轮双层资源较上一版增加828,053,504字节（789.69 MiB）；单张GPU载荷及CPU回退尺寸保持原样。
 
 ~~~text
 schema: knife-540p-assets-v1
@@ -13,10 +13,22 @@ color_contract: encoded-unorm8-v1
 codecs: 1, 2, 7, 9
 stability policy: story-rgba512k-axis960-v1
 manifest SHA-256:
-0c4188c923f744870d660a384e0c55f59f1d3e3d8997e9baf6150a5eb7e0fc75
+88ba4bba039def635cdbb0fe31ceaf5613094498b171e4b47cbd0f5540aa9dfa
 ~~~
 
-稳定素材产生于 2026-11-02，2026-11-06 离线 shader VPK 沿用这一清单；当前包身份见[验证](validation.md)。源数据为自行准备的 Switch 海外版 base + update v1.0.1，程序 build ID `d10d239aade1d526`。原始 NSP / romfs 不随仓库交付，也不能直接替代转换后的素材。
+剧情稳定素材产生于 2026-11-02；2026-11-13 更新 UI 容器和清单，14 个 NX 压缩图集转换为 raw KATL，304 成员名称、范围、编码字节逐项相同，其他 16,762 个数据文件记录未变；当前包身份见[验证](validation.md)。源数据为自行准备的 Switch 海外版 base + update v1.0.1，程序 build ID `d10d239aade1d526`。原始 NSP / romfs 不随仓库交付，也不能直接替代转换后的素材。
+
+## 当前显示层提升
+
+13,775张图片启用同DXT存储的较高清原生显示层，CPU回退保留旧字节；[完整约束](display-tier-quality.md)。下方512 KiB策略针对CPU低层，高层不能直接走CPU解码。
+
+## 2026-11-14 原图同尺寸重建（上一轮）
+
+上一轮三个归档共更新22,510张图片，保持尺寸/格式/alpha与最坏RGBA预算；当时MRG：w_allpac为828,809,216字节、w_allpaccg为98,334,720字节、w_allpacml为27,623,424字节。当前显示层版本前两者分别为1,596,020,736与159,176,704字节。下方降采样表保留历史基线。[上一轮处理与验收](same-size-image-quality.md)。
+
+## 可编辑图片工程
+
+另按用户要求导出 `dist/TSUKIHIME-RE-540p-Compact-image-source/`，遵循魔夜的目录命名与归档分类，包含当前包的全部图片与原始编号索引。这是独立编辑目录，保留当前稳定素材的实际清晰度。[导出规则与工具](image-source.md)。
 
 ## 剧情大图的固定上限
 
@@ -29,7 +41,7 @@ manifest SHA-256:
 
 扫描 23,177 条，15,901 条降采样，复扫 0 超限。**这是主动牺牲细节降低峰值的有损处理**，不是高清无损重压缩。GPU 的 P8 / RGB24 无损上传是另一层优化，不能替代这个最坏展开上限。
 
-| 归档 | 缩小条目 | 旧 MRG 字节 | 当前 MRG 字节 |
+| 归档 | 缩小条目 | 旧 MRG 字节 | 11月2日稳定 MRG 字节 |
 | --- | ---: | ---: | ---: |
 | `w_allpac` | 14,765 | 2,475,186,176 | 819,984,384 |
 | `w_allpaccg` | 1,024 | 291,788,800 | 98,576,384 |
@@ -57,8 +69,11 @@ UI 的 GXT 可单轴达到 2048，但总物理像素仍 ≤960×1080。PNG / JPE
 
 | 原素材状态 | 需要更新 |
 | --- | --- |
-| 已匹配本页稳定清单 | 同清单引擎更新只安装 VPK |
-| 上一版 R4 / 无损存储 / CDRAM 修复包 | VPK 与下列 7 文件 |
+| 11月14日同尺寸画质清单（SHA开头`d1d0a579`） | 新VPK + `w_allpac`、`w_allpaccg`的MRG/HED + 清单，共5个资源文件 |
+| 2026-11-13 清单（SHA开头 `58a86ee9`） | 新 VPK + 三个剧情/CG归档的MRG/HED + `vita-540p-assets.json` |
+| 已匹配本页新清单 | 同清单引擎更新只安装 VPK |
+| 2026-11-06 稳定清单（SHA 开头 `0c4188c9`） | VPK + 三个剧情/CG归档MRG/HED + `w_allui.hed`、`w_allui.mrg`、`vita-540p-assets.json` |
+| 上一版 R4 / 无损存储 / CDRAM 修复包 | VPK、下列 7 文件，另加当前 `w_allui.hed` / `w_allui.mrg` |
 | R3，致谢图与 8 秒时长已正确 | 7 文件之外，加当前 `w_allui.hed` / `w_allui.mrg` |
 | 更早 R3，致谢图或开场未修正 | 以上再加 `parts.hed` / `parts.mrg` |
 | 四语言、旧字体或版本不确定 | 使用完整配套 assets，保留存档 |

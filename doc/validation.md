@@ -1,104 +1,107 @@
 # 交付身份与验证
 
-[文档导航](README.md) · [证据索引](evidence/README.md) · [优化总表](optimizations.md)
+[文档导航](README.md) · [证据索引](evidence/README.md) · [迁移记录](mofa-sync-20261113.md)
 
-本页把当前产物、历史素材验证、本轮仓库维护检查与实机缺口分开。构建收据保留生成时事实；其中旧分支、远端和临时目录字段不是当前仓库状态。
-
-## 当前本地 VPK
+## 当前本地 VPK：2026-11-14
 
 | 项目 | 值 |
 | --- | --- |
-| 路径 | `release/knife-vita-tsukihime-540p.vpk` |
-| build tag | `tsukihime540-offline-shaders-20261106` |
-| 大小 | 5,385,822 字节 |
+| 路径 | release/knife-vita-tsukihime-540p.vpk |
+| build tag | tsukihime540-display-tier-20261114 |
+| 大小 | 5,500,217 字节（约 5.25 MiB） |
 | TITLE ID / APP_VER / ATTRIBUTE2 | KNIF00541 / 00.01 / 12 |
-| 目标 | `armv7-sony-vita-newlibeabihf`，ELF32 ARM |
-| 程序 | 109 个内嵌离线 GXM 程序，其中 63 个新增专用变体 |
-| 包成员 | 20 个引擎成员，不含游戏数据或运行时 compiler module |
+| 目标 | armv7-sony-vita-newlibeabihf，ELF32 ARM |
+| 默认 profile | hardware-test；44 项已知开关中启用 41 项 |
+| 离线程序 | 166；无运行时 shader compiler / cache IO |
+| 身份检查 | 372 个源码/工具输入 hash；20 个包成员 SHA/CRC；LiveArea 与源码字节一致 |
 
 ~~~text
 VPK SHA-256:
-732a8b147b2d87c3139bffb99db2566745d99cba2bad200c46199fe9c3c9bba9
+602b1279da18a09d3d35785c0030357a5161ec469ecaf7204c265458e768359c
 eboot SHA-256:
-aace269b6f74ec345345e6c9477c829bf3559cd0562518f22f5be8f522a5103b
+2f5f0e0d40988f80342e011ed8204085abb5f442af505277ed9fea333e74e051
 assets/vita-540p-assets.json SHA-256:
-0c4188c923f744870d660a384e0c55f59f1d3e3d8997e9baf6150a5eb7e0fc75
+88ba4bba039def635cdbb0fe31ceaf5613094498b171e4b47cbd0f5540aa9dfa
 ~~~
 
-[构建收据](evidence/current-build.json)记录当时 332 个源码 / 工具输入、包成员和编译参数。[当前验证摘要](evidence/current-validation.json)记录对应检查。不能用旧稳定包的 328 个输入 / 21 个成员描述这个离线 shader 包。
+[构建收据](evidence/current-build.json)记录实际输入、编译参数及包成员。[当前验证 JSON](evidence/current-validation.json)保存检查统计及临时日志 hash；临时路径清理后仅用于追溯。
 
-## 2026-11-06 离线 shader 阶段
+## 本轮显示层验证
 
-| 验证项 | 已记录结果 |
+13,775张提升图片通过正式Archive/compact解析、生产Rust GXT像素解码、低层原字节、同DXT载荷和alpha误差检查。全包16,764文件哈希、31,624工程记录哈希与813次生产C图片解码通过。游戏157、core55、renderer208、显示层7、导出5、重建9项测试通过。源身份、ELF32 ARM、20个包成员SHA/CRC、LiveArea和独立EBOOT一致性通过。
+
+未重新执行历史音频/perf/render-api及原生shader数学套件；宿主像素验证不能代替GXM实机渲染。详见[本轮收据](evidence/display-tier-quality.json)；[上轮同尺寸构建](evidence/original-quality-build-20261114.json)与[验证](evidence/original-quality-validation-20261114.json)保留历史身份。
+
+## 2026-11-14工具维护
+
+用户手动清理临时文件后，已复核`.work`和两处Python缓存不存在，`knife/target`为空。dist的48,415个文件完整内容指纹及VPK、符号、审计归档SHA均与清理前一致，详见[维护收据](evidence/repository-maintenance-20261114.json)。本次文档更新未重新构建或进行实机测试。
+
+本轮只删除工具中的无用导入/绑定并明确hashlib依赖，未改引擎或重打包。构建收据372项中的5个工具输入因维护变化，367项仍匹配；原收据不重写，差异和新跑工具测试见[维护收据](evidence/repository-maintenance-20261114.json)。当前VPK、素材和PNG工程身份保持。
+
+## 历史仓库维护
+
+2026-11-13 仓库整理删除无引用常量及失效交付脚本，当时保留迁移 VPK 和素材原字节，没有重新打包。构建收据 361 项是打包时身份；该维护阶段的 gallery.rs、prepare_vita_ui_ranges.py 两项因删除死常量与收据不同，其余 359 项一致。差异和新跑的游戏 157 项、工具回归及包身份检查见[维护收据](evidence/repository-maintenance-20261113.json)。下表仍是迁移阶段的完整测试，不冒充此次重新运行全部测试。
+
+## 迁移阶段实际通过的检查
+
+| 范围 | 结果 |
 | --- | --- |
-| 清单、二进制结构、输入 hash、指令缩减 | Python 4 项通过；109 个程序各编译两次字节一致 |
-| 原生 C 拷贝 / shader 路由 | 28 案例、6,287 检查通过，ASan / UBSan |
-| 原生特效输入 | 877 案例、2,631 检查通过；5 个预期失败的负向突变被正确识别 |
-| renderer 默认 assets-540p | 127 项通过 |
-| stable 80 层压力专项 | 1 项通过 |
-| stable 内存 / profile 模块 | 3 项通过 |
-| ARM / 打包 | ELF32 ARM、332 输入 hash、20 成员 SHA / CRC、5 个 LiveArea 文件核对通过；无运行时 compiler 符号 |
+| 稳定配置 Rust | 465 通过 / 0 失败 / 0 忽略，游戏 157、音频 29、core 53、perf 9、renderer 208、render-api 9 |
+| 非稳定 renderer | 208 通过，验证共享配置 |
+| 原生拷贝与路由 | 69 案例 / 8,901 检查 |
+| 压缩上传 | 95 / 1,343；负向突变按预期失败 |
+| 特效输入 | 933 / 2,799；5 个预期失败负向控制 |
+| 新候选输入 | 普通材质 746、模糊 22、全源 PsOp 11,144 检查；内部 ID 越界负向控制 |
+| 纹理池、真实预留、无损存储 | 5/89、12/154、39/587（案例/检查） |
+| 非月姬 runtime cache | 58 / 3,159 |
+| 公共离线程序 | 85 个真实 GXP 通过生产 C validator；驱动 program check 为 double |
+| 全 24 PsOp 数学 | 1,969,593 个源公式 F32 案例、121 个独立 RGBA8 锚点，含负向控制 |
+| 材质、有序 7/7 链 | 各 400,000 案例；材质另有 1,170 个 C 输入检查 |
+| Python | shader 4、月姬素材 23、UI ranges 7、GPU replay 15 |
+| 离线 shader | 166 个程序各编译两次字节一致，生成器/头/输入身份通过 |
+| 素材 | 16,764 数据文件完整 SHA；14 个转换图集的 304 成员字节相同，其他文件记录不变 |
+| ARM 与包 | release 构建、ELF32 ARM、包结构、完整输入与成员身份核对通过 |
 
-证据：[测试摘要](evidence/offline-shader-tests.txt)、[shader 清单](evidence/offline-shaders.json)。以上为该阶段结果，本次文档重写不冒充重新运行过所有原生 / Rust 测试。
+原始结果摘要见[测试记录](evidence/mofa-sync-tests.txt)。原生测试使用 ASan/UBSan 与 SDK doubles，后者不执行 GXM GPU。最终构建前只恢复未改源码行的原换行格式，测试源码的规范化内容不变。
 
-**未通过配置必须保留：** renderer 全套使用 `assets-540p,knife-perf/vita-stable` 时为 **122 通过 / 5 失败**。失败测试假定旧的静态前缀 / 分组 / spare 缓存预算；稳定配置关闭或缩小这些预算。默认配置通过、压力专项通过，不能代替稳定配置全套通过。名称和原因见[摘要的 nonpassing_configuration](evidence/current-validation.json)。本次仓库整理未修改这些测试或运行时预算。
-
-## 2026-11-02 稳定素材阶段
-
-| 验证项 | 已记录结果 |
-| --- | --- |
-| 整包身份 | 16,764 个数据文件完整 hash；清单与生成索引一致 |
-| 剧情上限 | 23,177 条扫描、15,901 条降采样、复扫 0 超限 |
-| 正式解码 | 813 次 PNG / 语言分片解码，23,113 张 GXT 解码 |
-| 实际尺寸 | 3,606 种物理布局的上传与回收后重载；包含池化开 / 关与 P8 / RGB24 |
-| UI | 24 图集 / 438 成员、236 GXT 解码、日中标题 / 菜单 60 状态区可见 alpha |
-| 48 MiB 宿主压力 | 80 张各 512 KiB 的旧新 RGBA、两个 960×540 必需目标、2 MiB UI 同驻留并提交 |
-| 平台 / helper / 素材 | 平台 68、月姬 / 日志 helper 69、Python 素材 23 项通过 |
-| 原生存储 | 预留 12 案例 / 154 检查；P8 / RGB24 39 / 587；压缩上传 87 / 1,104；ASan / UBSan，SDK doubles |
-| 启动检查 | 107 个关键文件，共读取 13,168,938 字节；宿主文件系统检查 |
-
-证据：[稳定素材验证](evidence/stable-assets-validation.json)、[预处理](evidence/stability-preprocessing.json)、[尺寸审计](evidence/image-size-audit.json)。历史无损候选不能当作当前同时驻留的显存节省；其他历史阶段见[证据索引](evidence/README.md)。
-
-## 本次仓库整理的检查
-
-本轮不修改游戏运行时代码、shader 生成字节或 dist 素材，未重新打包。维护脚本及文档重写的实际检查、删除清单、当前输入差异和产物身份记录在[仓库整理收据](evidence/repository-maintenance-20261106.json)。
-
-离线转换工具 `migrate-vita-native-color.py` 删除了两个无调用 helper，因此与旧构建收据的该工具 hash 不同；旧收据保持原样。它不参与运行时执行，现有 VPK 和素材清单 hash 保持不变。无需为文档和维护清理重新构建一个同内容 VPK。
+旧 stable 5 项预算假设问题已修正并重跑：零预算路径验证不分配及保持命令，过大分组验证提前回退，余量依据配置。没有为测试扩大预算。恢复存档回归覆盖 Witch/Tsukihime 两种布局，包括月姬 CONTINUE 位置和失败写入回滚。
 
 ## 复现入口
 
-从仓库根执行，输出写入 `.work/`；不复制整个 dist。
+从仓库根执行，临时输出放 .work，不复制 dist：
 
 ~~~sh
-python3 -B -m unittest discover -s tools -p 'test_clean_project.py'
 python3 -B -m unittest discover -s tools -p 'test_offline_shaders.py'
 python3 -B -m unittest discover -s tools -p 'test_tsukihime_*.py'
+python3 -B -m unittest discover -s tools -p 'test_prepare_vita_ui_ranges.py'
+python3 -B -m unittest discover -s tools -p 'test_vita_gpu_replay.py'
 python3 tools/compile-vita-offline-shaders.py --check
 python3 tools/generate_vita_asset_profile_tsukihime_540.py --check
 python3 tools/generate-vita-atlas-index.py dist/TSUKIHIME-RE/assets knife/knife/data/vita_atlas_index_tsukihime_540p.rs --archive w_allui --check
 python3 tools/check-vita-package.py release/knife-vita-tsukihime-540p.vpk KNIF00541 --release
-~~~
-
-Linux / WSL 原生与 Rust 测试（需对应工具链和 SDK）：
-
-~~~sh
 bash tools/test-vita-reservation.sh
 bash tools/test-vita-lossless.sh
 bash tools/test-vita-compressed.sh
 bash tools/test-vita-gxm-copy.sh
 bash tools/test-vita-effects-inputs.sh
-cargo +1.99.0 test --offline --locked --manifest-path knife/Cargo.toml -p knife-perf --features vita-stable --lib
-cargo +1.99.0 test --release --offline --locked --manifest-path knife/Cargo.toml -p knife-render --features assets-540p --lib -- --test-threads=1
-cargo +1.99.0 test --release --offline --locked --manifest-path knife/Cargo.toml -p knife-render --features assets-540p,knife-perf/vita-stable --lib stable_pack_eighty -- --test-threads=1
+bash tools/test-vita-offline-programs.sh
 ~~~
 
-全素材解码需先由正式 C decoder 源码构建宿主库，再运行 `verify-tsukihime-runtime-assets.py --decoder ... --report .work/... --layouts .work/...`；布局 TSV 用 `KNIFE_IMAGE_LAYOUTS` 交给 renderer。真实双语 / 图集探针说明见 [tools/probes/tsukihime-bilingual](../tools/probes/tsukihime-bilingual/README.md)。涉及全局优化 mask 的渲染测试使用单线程。
+Linux/WSL 宿主 Rust，进入 knife 后执行：
 
-## 实机待验收
+~~~sh
+cargo test --locked --offline -p knife-render -p knife-perf -p knife-core -p knife-render-api -p knife-audio -p knife --features tsukihime -- --test-threads=1
+cargo test --locked --offline -p knife-render -- --test-threads=1
+~~~
 
-- 当前包启动、两种语言、title / 菜单 / 各鉴赏页面与实际日志接收。
-- 用户失败点 scene=1、pc=5309，后半段剧情 / CG、影片和长时间运行。
-- 代表性特效的 GPU 像素读回与 shader A/B GPU 时间、功耗、实际内存峰值。
-- 稳定 feature 全套测试的预算假设修正与重跑。
+Rust/SDK、GStreamer 开发依赖等需事先安装。全局 mask 测试采用单线程。[构建依赖](build.md) · [工具](../tools/README.md)。
 
-`hardware_verified`、`gpu_timing_verified`、`gpu_pixel_equivalence_verified` 仍为 false。SDK doubles 不执行 GPU；本地检查不能证明全流程通关或永久零分配失败。完整桌面游戏验证还受 GStreamer 依赖限制，不能拿共享宿主测试代替。
+## 历史证据与边界
+
+- [11 月 6 日构建](evidence/offline-build-20261106.json)、[验证](evidence/offline-validation-20261106.json)保留原 109 程序和 stable 5 项失败事实。
+- [11 月 2 日素材验证](evidence/stable-assets-validation.json)记录旧包的解码、布局和历史48 MiB压力夹具。本轮重新执行全包校验与813次PNG/语言分片解码，但没有重跑历史压力夹具。
+- CPU低层512 KiB策略和原字节保持；原生高层提升物理尺寸、重采样alpha，DXT载荷不变；UI沿用11月13日容器。离线文件和像素校验不等于实机渲染验证。
+
+实机待验收：双语言 title/菜单/鉴赏；CONTINUE 与恢复档；原失败点 scene=1、pc=5309；重场景音频；half 像素、tiled 目标、混合链和 blur 的 GPU 对比；长时间运行及内存峰值。
+
+hardware_verified、gpu_timing_verified、gpu_pixel_equivalence_verified 均为 false。魔夜实机成绩、宿主通过数和静态指令缩短均不能直接换算成本版月姬 FPS、全路线兼容或永久零显存失败保证。

@@ -27,7 +27,7 @@ try {
             $SourceAssets = Join-Path $taskRoot 'dist/Witch-on-the-Holy-Night-Chengkong-540p-x64/assets'
         }
         if (-not (Test-Path -LiteralPath $SourceAssets -PathType Container)) {
-            throw 'Original conversion inputs were removed from the final 540p project. Use -SourceAssets with a separately prepared input directory to regenerate assets. To rebuild only the EXE, omit -PrepareAssets. To verify retained files, run python tools/verify_current_compact.py.'
+            throw 'This legacy Windows compact build requires separately prepared source assets. Pass -SourceAssets with that directory, or omit -PrepareAssets to rebuild only the EXE. For the current Tsukihime Vita package, use tools/build-vita.ps1 -Variant tsukihime540.'
         }
     }
     $buildArgs = $wslArgs + @('--', 'bash', './tools/build-compact.sh')

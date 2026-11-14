@@ -5,6 +5,7 @@ const MAIN_STACK_SIZE: u32 = 8 * 1024 * 1024;
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=KNIFE_VITA_OPTIMIZATIONS");
     // Windows gives the main thread only 1 MiB, and the game loop runs on the main thread.
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;

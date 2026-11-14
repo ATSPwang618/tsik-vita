@@ -69,6 +69,9 @@ def verify(assets, decoder, layouts_path=None):
                 entry = nam[index*32:(index+1)*32].split(b'\0')[0].split(b'\r')[0].decode() if nam else f'#{index}'
                 # KATL member names own their metadata; they are never language stacks.
                 if raw[:4] == b'KATL':
+                    # Raw direct-read atlases include zero sector padding; use
+                    # the shared production-layout validator before slicing.
+                    metadata.images_in(raw)
                     images = []
                     count, = struct.unpack_from('<I', raw, 8)
                     pos = 12
@@ -76,8 +79,12 @@ def verify(assets, decoder, layouts_path=None):
                         nl, il = struct.unpack_from('<II', raw, pos); pos += 8
                         name = raw[pos:pos+nl].decode(); pos += nl
                         images.append((name, raw[pos:pos+il], 1)); pos += il
-                    if pos != len(raw): raise ValueError('KATL envelope')
                 elif raw[:4] == b'KIMG':
+                    display, envelope = metadata.native_display(raw)
+                    if envelope != metadata.image_info(raw)['envelope_bytes']:
+                        high = metadata.image_info(display)
+                        counts['display_tier_images'] += 1
+                        counts['display_tier_gpu_payload_bytes'] += high['gpu_payload_bytes']
                     name = entry.rsplit('.', 1)[0]
                     images = [(name, raw, language_count if name.split('_')[0].upper() in strips else 1)]
                 else: continue

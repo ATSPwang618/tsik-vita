@@ -1,8 +1,8 @@
 {
-  "built_at": "2026-11-06T12:10:21.059445+00:00",
+  "built_at": "2026-11-14T08:29:33.146855+00:00",
   "target": "armv7-sony-vita-newlibeabihf",
   "rust_toolchain": "nightly-2026-05-28",
-  "build_tag": "tsukihime540-offline-shaders-20261106",
+  "build_tag": "tsukihime540-display-tier-20261114",
   "performance_sink": "sceClibPrintf",
   "performance_transport": {
     "writer": "bounded background worker",
@@ -27,7 +27,7 @@
     "gpu_group_bytes": 4194304,
     "gpu_movie_frame_bytes": 3145728,
     "gpu_total_with_jpeg_bytes": 109051904,
-    "admission": "native owner accounting and kernel free memory; LRU and pressure trimming",
+    "admission": "physical storage reservation; typed bounded native retry and game cache escalation; pinned frame owners",
     "text_cache": "exact quad signatures, typing segments then finished-run promotion; native540p bbox, extra RGBA8 rounding may differ slightly",
     "fixed_language_id": null,
     "default_language_id": 2,
@@ -49,11 +49,15 @@
     "story_rgba_pitch_limit_bytes": 524288,
     "audio_stream_channels": 8,
     "audio_stream_queued_blocks": 10,
-    "audio_stream_pcm_pool_ceiling_bytes": 737280
+    "audio_bgm_queued_blocks": 50,
+    "audio_bgm_pool_blocks": 52,
+    "audio_bgm_prefetch_ms": 1000,
+    "audio_bgm_pcm_pool_bytes": 399360,
+    "audio_stream_pcm_pool_ceiling_bytes": 3194880
   },
   "optimization_profile": {
-    "default": "all",
-    "file": "optimization-profile.txt in external data root",
+    "default": "hardware-test",
+    "file": "optional optimization-profile.txt in external data root; no file required",
     "features": [
       "shared-atlas",
       "gxt-ready",
@@ -83,7 +87,23 @@
       "producer-reuse",
       "async-rebake",
       "target-ring",
-      "shader-specialization"
+      "shader-specialization",
+      "ps-op7",
+      "sparse-coverage",
+      "ps-plain-material",
+      "group-bounds",
+      "half-color",
+      "tiled-targets",
+      "blur-weights",
+      "rt-scenes-2",
+      "rt-scenes-4",
+      "ps-full-material",
+      "ps-all-operations",
+      "ps-plain-op7",
+      "ps-chain-op7",
+      "ps-group-material",
+      "ps-material-variants",
+      "baseline"
     ],
     "batch_dependencies": [
       "async-submit",
@@ -95,14 +115,14 @@
     ]
   },
   "runtime_shader_cache": {
-    "root": "ux0:data/TSUKIHIME-RE/shader-cache",
+    "root": null,
     "abi": 5,
     "entry_abi": 2,
     "color_contract": "encoded-unorm8-uchar4",
     "asset_gxt_codec": 9,
     "compiler_policy": 1,
     "extensions_archive_sha256": "2707ddf51699b95b9b8b45ac806b1521318ddaf9500aaf07c3db6d1edb710cdf",
-    "source_sha256": "a67370f222f6c21657c14dd917cf4a42ab6af9544e4063ffe8fb7d62f7ed966d",
+    "source_sha256": "df7062b1d0373db1ebb00b7c0c910f31c9351ebab9a8f20d9ff2b09f8b9e1bfb",
     "execution": "embedded-offline-gxp",
     "runtime_compilation": false,
     "compiler_module_bundled": false,
@@ -123,7 +143,7 @@
     "tsukihime"
   ],
   "frame_limit": null,
-  "asset_manifest_sha256": "0c4188c923f744870d660a384e0c55f59f1d3e3d8997e9baf6150a5eb7e0fc75",
+  "asset_manifest_sha256": "88ba4bba039def635cdbb0fe31ceaf5613094498b171e4b47cbd0f5540aa9dfa",
   "assets": "external ux0:data/TSUKIHIME-RE/assets; no game assets in VPK",
   "resource_error_file": "ux0:data/TSUKIHIME-RE/resource-error.json",
   "save_namespace": "production",
@@ -200,8 +220,8 @@
     },
     {
       "path": ".work/vita/game-release-tsukihime-540p/eboot.bin",
-      "bytes": 10001967,
-      "sha256": "aace269b6f74ec345345e6c9477c829bf3559cd0562518f22f5be8f522a5103b"
+      "bytes": 10328519,
+      "sha256": "2f5f0e0d40988f80342e011ed8204085abb5f442af505277ed9fea333e74e051"
     },
     {
       "path": ".work/vita/game-release-tsukihime-540p/elf-create.log",
@@ -211,27 +231,27 @@
     {
       "path": ".work/vita/game-release-tsukihime-540p/elf-identity.txt",
       "bytes": 1609,
-      "sha256": "33a49f794aeb7cdd2de88cdd85156a0009c413202b0a5c9c8e231a6375d5f987"
+      "sha256": "340117a3d79072cf6757368f5c938e6af613cad37c9359e007ec4058413d757c"
     },
     {
       "path": ".work/vita/game-release-tsukihime-540p/knife-vita-tsukihime-540p.vpk",
-      "bytes": 5385822,
-      "sha256": "732a8b147b2d87c3139bffb99db2566745d99cba2bad200c46199fe9c3c9bba9"
+      "bytes": 5500217,
+      "sha256": "602b1279da18a09d3d35785c0030357a5161ec469ecaf7204c265458e768359c"
     },
     {
       "path": ".work/vita/game-release-tsukihime-540p/knife.elf",
-      "bytes": 8948080,
-      "sha256": "5c11a30a92ff8d20bce3bf6ebb8ed69483eefc12df012b8e6ce951666cb3b914"
+      "bytes": 9235752,
+      "sha256": "e05a3d1fe4cd62bf7fe615e00a899ff197aa3d0f87ac5338071ee0c0e154c3fc"
     },
     {
       "path": ".work/vita/game-release-tsukihime-540p/knife.map",
-      "bytes": 9267987,
-      "sha256": "70eefb13c2ad8ee988b611984d782b47098e9b37bef58dddc22c9da4df9f985d"
+      "bytes": 9503190,
+      "sha256": "ac9b94536e87cde27c6fe6e07f8707c643178d94c54aa3c602edcd4a0394891b"
     },
     {
       "path": ".work/vita/game-release-tsukihime-540p/knife.velf",
-      "bytes": 9997871,
-      "sha256": "70040060568eb8c24701b72d00c3ffed242bf6e84bb9e5cd20cb3f24c56cf7b4"
+      "bytes": 10324423,
+      "sha256": "1af7451b507c0fe405f0139ca9f8a68671a000049139ca195fdf02b870d9e233"
     },
     {
       "path": ".work/vita/game-release-tsukihime-540p/param.sfo",
@@ -255,8 +275,8 @@
         },
         {
           "path": "eboot.bin",
-          "bytes": 10001967,
-          "sha256": "aace269b6f74ec345345e6c9477c829bf3559cd0562518f22f5be8f522a5103b"
+          "bytes": 10328519,
+          "sha256": "2f5f0e0d40988f80342e011ed8204085abb5f442af505277ed9fea333e74e051"
         },
         {
           "path": "licenses/native-dependencies/NOTICE.txt",
@@ -354,8 +374,8 @@
   "source_files": [
     {
       "path": "doc/evidence/offline-shaders.json",
-      "bytes": 122409,
-      "sha256": "b80273ca06ab862d49f5fef3b3c2d88b658e944acfcd34105fb28e62160a97de"
+      "bytes": 187218,
+      "sha256": "a23fc6c56dc5ed5da208ed9797bf7f7138e41427aa8645bee3676c89af2859a5"
     },
     {
       "path": "knife/Cargo.lock",
@@ -374,8 +394,8 @@
     },
     {
       "path": "knife/knife/build.rs",
-      "bytes": 638,
-      "sha256": "4e3e3a495ab80b7437ea06ed7a35647681f35adab7f52ecf63ed99dbe6cf5053"
+      "bytes": 707,
+      "sha256": "0c65c2bc17a1869afe9e87a24b65fc3025ec3c8d0816401cee07fd4c53e03fa5"
     },
     {
       "path": "knife/knife/data/exe_tables.bin",
@@ -394,13 +414,13 @@
     },
     {
       "path": "knife/knife/data/vita_atlas_index_540p.rs",
-      "bytes": 216761,
-      "sha256": "a9cdead0db286e43b16fc104402c77dfe549e765cf86f06ee8f70a369335e035"
+      "bytes": 217241,
+      "sha256": "33aaa4e9f6bde54a95f84b81b50bf702eb6c8e2b692cb742ff46ce2f809240f7"
     },
     {
       "path": "knife/knife/data/vita_atlas_index_tsukihime_540p.rs",
-      "bytes": 86445,
-      "sha256": "9f3d1a199d909cd234a71d8367a612d724b807b658647f871b21cddf9655f3a3"
+      "bytes": 86807,
+      "sha256": "c18195b38f860363e4b40742d985b9b59d04424a888e02992a833c155a09d394"
     },
     {
       "path": "knife/knife/data/vita_stream_index_540p.txt",
@@ -410,17 +430,17 @@
     {
       "path": "knife/knife/data/vita_stream_index_tsukihime_540p.txt",
       "bytes": 466139,
-      "sha256": "c1c7a329b0a3204b2aee0791b3b42ed00549fe203b32c4ea98c4984ef73f8652"
+      "sha256": "97abf7c571a6530caf84a74ce0dcc110d0d1e22f3362469af1990210b0b57003"
     },
     {
       "path": "knife/knife/src/assets.rs",
-      "bytes": 125633,
-      "sha256": "5c427c916a0ebfc0a744e0563349eb40b9293e63895af5c0d92f7747aded7178"
+      "bytes": 133340,
+      "sha256": "691769e038b2a50eae978e9ff34d5cd9e7d2dff8727eb71d3b79babd3ca3f7c4"
     },
     {
       "path": "knife/knife/src/atlas_cache.rs",
-      "bytes": 18189,
-      "sha256": "886b7324ef6a9c656b34a6a241dc978e21ae2fd6372b82c8181b3f4f911583fd"
+      "bytes": 20094,
+      "sha256": "057609b5f79451f1953ebda2deaccf24296f5af4c5bf712b58d087421537ac8e"
     },
     {
       "path": "knife/knife/src/controller_axis.rs",
@@ -444,8 +464,8 @@
     },
     {
       "path": "knife/knife/src/gallery.rs",
-      "bytes": 5956,
-      "sha256": "565f8edc8d2611ae6cab8ff5e772f1646f0a1fac1a853bb4d842034b4a55864a"
+      "bytes": 5753,
+      "sha256": "ccb311893acde868863bec92c2c43594969d05e0246dcbf88e6342278e9c1711"
     },
     {
       "path": "knife/knife/src/gallery_table.rs",
@@ -479,8 +499,8 @@
     },
     {
       "path": "knife/knife/src/game/group_batch.rs",
-      "bytes": 5222,
-      "sha256": "df4737dbf000d9faaf6b325908d29004c9d808bdb6512a59b3494af90012f741"
+      "bytes": 9988,
+      "sha256": "6eadcbe55bdc8f41bfbc2fd058effb46299f9a2155343d2b1d108c6dc4feea3d"
     },
     {
       "path": "knife/knife/src/game/group_cache.rs",
@@ -494,18 +514,23 @@
     },
     {
       "path": "knife/knife/src/game/producer_reuse.rs",
-      "bytes": 7400,
-      "sha256": "26984aaae0dd87219568f39913aaea16931e0a2c9c786a3a79e3d07b831a68d3"
+      "bytes": 10220,
+      "sha256": "7669b989079bf0e35ef4dfbd0a28b162597299de59ed9b2141e79a126707aeeb"
     },
     {
       "path": "knife/knife/src/game/rebake_cohort.rs",
-      "bytes": 14771,
-      "sha256": "9adcbe115c47e33c5d5db77a070c6dd28348f5dc6c4d5cd913eeee2eba674ec7"
+      "bytes": 15045,
+      "sha256": "f0311bef2b5484e9297eebaf449fade5564d3bb3b952efd11b31437ea813bfeb"
     },
     {
       "path": "knife/knife/src/game/records.rs",
       "bytes": 45468,
       "sha256": "7a62cad5caae524f79318f112f6593b25516cd2c8d38d99922432d4ba3b270db"
+    },
+    {
+      "path": "knife/knife/src/game/resource_checkpoint.rs",
+      "bytes": 2259,
+      "sha256": "15f7b477acdeeac0c8e851d835266839636e6aad6b41a426c493dc8e77b55426"
     },
     {
       "path": "knife/knife/src/game/shake.rs",
@@ -534,8 +559,8 @@
     },
     {
       "path": "knife/knife/src/game/text_cache.rs",
-      "bytes": 30800,
-      "sha256": "a5625179b21df7d48a5ab4d01d03a644a1bbadcf29ee720260f1b86f8848b31e"
+      "bytes": 31114,
+      "sha256": "5783858a33c67ecd86b9299843626795479a6cd85edb0901eb876dab56f82fa6"
     },
     {
       "path": "knife/knife/src/game/ui_pass_cache.rs",
@@ -549,8 +574,8 @@
     },
     {
       "path": "knife/knife/src/game.rs",
-      "bytes": 440793,
-      "sha256": "6d6904f63e0fd443da8bc605a989622e364c41077e26294c6d1c714b7513bb10"
+      "bytes": 458742,
+      "sha256": "5c1fa7f6210dcf3daf6c47110533f6051005e1d7047d6fe8517de0dd9aeb7444"
     },
     {
       "path": "knife/knife/src/gamepad.rs",
@@ -559,8 +584,8 @@
     },
     {
       "path": "knife/knife/src/grade.rs",
-      "bytes": 34145,
-      "sha256": "55493bd354d0961dfa05076d1a4821fc264ba021aa1e02af899efcceb9e10718"
+      "bytes": 34172,
+      "sha256": "5b2aea453e18a7dafb13cda4b5a61f4ac19249d5c9a64d0137b10ef9a90d2938"
     },
     {
       "path": "knife/knife/src/grade_cache.rs",
@@ -574,8 +599,8 @@
     },
     {
       "path": "knife/knife/src/image_needed.rs",
-      "bytes": 10229,
-      "sha256": "252eaa7853f7735a0f85864d29b1ebec7105622113f9bb5b7147ab98113685e9"
+      "bytes": 11014,
+      "sha256": "0626d4f214b269aadc5d508686a790ec0f22fc1e7fde2a6530747af68c82b500"
     },
     {
       "path": "knife/knife/src/ini.rs",
@@ -589,8 +614,8 @@
     },
     {
       "path": "knife/knife/src/main.rs",
-      "bytes": 40465,
-      "sha256": "b3bde8cdc885cc359ffc2e6aa7bc268dc2d8b62eb4201396b7781d0c9a40a3ab"
+      "bytes": 40524,
+      "sha256": "d255ea615dea21b93c32fb3fadd1a3bc0455df9f65ca7ea01ff9af1c82b50f33"
     },
     {
       "path": "knife/knife/src/motion.rs",
@@ -664,8 +689,8 @@
     },
     {
       "path": "knife/knife/src/savedata.rs",
-      "bytes": 51613,
-      "sha256": "0e3270ab80b1101110f7705c70effde05e04a8f004593d748d286fb9bbaa5060"
+      "bytes": 55177,
+      "sha256": "810c4f577f4b39d5e13b843412fbd9ffc03441e3ca4026abe5c24df40bfd86e6"
     },
     {
       "path": "knife/knife/src/sound.rs",
@@ -678,19 +703,29 @@
       "sha256": "233afd31781b053a752b2112e4717dc2ddcd53c32adcf868ab002c015ed27184"
     },
     {
+      "path": "knife/knife/src/source_failure.rs",
+      "bytes": 2055,
+      "sha256": "67fe95998a541606a3fead583d0200d4c2304bdc6426aeccdc1752b03f949545"
+    },
+    {
+      "path": "knife/knife/src/sparse_source.rs",
+      "bytes": 1541,
+      "sha256": "a7e6f04ca5ab535d54ef1e68e8354747a3d59d031568ed74e0c063b54b1fe486"
+    },
+    {
       "path": "knife/knife/src/stage.rs",
-      "bytes": 91471,
-      "sha256": "246370ff8cfa6f6bf2808d74dcdb734888db4f65df3dc0fc7334639c4bbbf532"
+      "bytes": 91488,
+      "sha256": "750c97e87d0ed93382f6ee683bb146cad3cee9e407da7931e7f54841a254158c"
     },
     {
       "path": "knife/knife/src/text/atlas.rs",
-      "bytes": 21922,
-      "sha256": "2c061948a5485edf0c576ffb06d316ca48cc1553a06de81d4f01b025f60e30e7"
+      "bytes": 21877,
+      "sha256": "15da5eb2060fd5b4476b8c6bd6b224ad5777fa86957f339aceba317fe6ba04b6"
     },
     {
       "path": "knife/knife/src/text.rs",
-      "bytes": 86104,
-      "sha256": "12bedccad18391ac9c02b0aa14ff8156c33ddd19fa2133a896ece334a03266f8"
+      "bytes": 86593,
+      "sha256": "bc49eb2cf06dc526667ff607879d777de5bbfc80485e6ef4e4d71ddbb0b4d45c"
     },
     {
       "path": "knife/knife/src/text_stream.rs",
@@ -699,8 +734,8 @@
     },
     {
       "path": "knife/knife/src/ui/pad.rs",
-      "bytes": 19982,
-      "sha256": "d75c2296e8a2bd8968c839625ea64a616b79929dd716390812b71eca56bb9ace"
+      "bytes": 19980,
+      "sha256": "7b16067a11d8fa4b25c46b5c2b1a88a162f082a8412c8bc979b1dda59e092e97"
     },
     {
       "path": "knife/knife/src/ui/startup_credits.rs",
@@ -708,14 +743,19 @@
       "sha256": "c4abec096db6efd57954b5ac5ba8b7eb31eef4acb4b184fff8b3b35846d4ec07"
     },
     {
+      "path": "knife/knife/src/ui/story_controls.rs",
+      "bytes": 3834,
+      "sha256": "606de28cc88800f999bbf2570bfdda2a504df21793825e22ef7a3f53d5689c61"
+    },
+    {
       "path": "knife/knife/src/ui/touch.rs",
-      "bytes": 59229,
-      "sha256": "b3f73b6004679f9022dc3edd04d14dd97871560b0b331495e14f0cf8891f5121"
+      "bytes": 60717,
+      "sha256": "9891008b8384206ab099a22fc1b93a52a1e6e868f426dbfb84fa9f1033ca5f3a"
     },
     {
       "path": "knife/knife/src/ui/witch/archive.rs",
-      "bytes": 46061,
-      "sha256": "45153b861b28301aede469b0290019fe9dc57d2ca543eb8836e64b2831d853cc"
+      "bytes": 46462,
+      "sha256": "4e4dd8584a58916ce722a89e0eb8b888d5aa390b52d866cdcd95e1c5787c9742"
     },
     {
       "path": "knife/knife/src/ui/witch/backlog.rs",
@@ -724,8 +764,8 @@
     },
     {
       "path": "knife/knife/src/ui/witch/cg.rs",
-      "bytes": 31411,
-      "sha256": "6bc77c730bf6e33fd8aabcde4ee81e4f49a4b88b6aa994d203e89da7dc48ad37"
+      "bytes": 31751,
+      "sha256": "3860b5e2fafb47fc83f8cac1916c7e765a308d86fe8853d30a0a5901b14fd900"
     },
     {
       "path": "knife/knife/src/ui/witch/cgtab.rs",
@@ -749,13 +789,13 @@
     },
     {
       "path": "knife/knife/src/ui/witch/menu.rs",
-      "bytes": 17772,
-      "sha256": "ce89629228919c9b7bdb1d29a224528ad05f5b6a0fec0f1afa73eb39b640a41f"
+      "bytes": 18344,
+      "sha256": "e1d0dacf1c803e36516eb33c41ea59c0b913f94f43630b91a86246d413329392"
     },
     {
       "path": "knife/knife/src/ui/witch/modepnl.rs",
-      "bytes": 8534,
-      "sha256": "52b38583a8de9b3fd1f4fd2b27e93d34b3876a51e18901c19f68ce3176748081"
+      "bytes": 9841,
+      "sha256": "d99b98d67fcdd3294160946d257ee7da58806b0f629986513383184d1a109bc6"
     },
     {
       "path": "knife/knife/src/ui/witch/objs.rs",
@@ -774,28 +814,28 @@
     },
     {
       "path": "knife/knife/src/ui/witch/save.rs",
-      "bytes": 41552,
-      "sha256": "c8da7a8cf11d29739e77a5edf96c3d0d6e5a743ae2beace462c542b6abe734ef"
+      "bytes": 48050,
+      "sha256": "4487066644692c6780c33cb70cd5168b66420afe71c7891162f36a696fd26b72"
     },
     {
       "path": "knife/knife/src/ui/witch/sound.rs",
-      "bytes": 34689,
-      "sha256": "a77f453b883800f02647c001fad6df2acd75b8ebc8d459cf6ea356e9a31d222d"
+      "bytes": 35333,
+      "sha256": "19742ffa109d722929c21d2338e2e4dca825163ddfb79417066e2ec058ccd139"
     },
     {
       "path": "knife/knife/src/ui/witch/title.rs",
-      "bytes": 51239,
-      "sha256": "7f2c73e7d52b729fbe4b45a3fc70016b386ddc42b20380d96ca1aedfa6867407"
+      "bytes": 52139,
+      "sha256": "85695984ef9faf60aefdac017ad57310be4901014ef007249ce254828132f31b"
     },
     {
       "path": "knife/knife/src/ui/witch.rs",
-      "bytes": 19822,
-      "sha256": "2dec1682f7e6e09b82b25ccd7a7f3e6345f90a5ccdff501dad61119820767bed"
+      "bytes": 20541,
+      "sha256": "2cbf4699ef64ddb65bc9de4f1d7d632de1c65e1eaf16c42a79a4446225aad660"
     },
     {
       "path": "knife/knife/src/ui.rs",
-      "bytes": 374935,
-      "sha256": "ea2a5f07e628423b6c99716d4b46c19461f1dc1e2ecdb8cb3a7c1ae5e76be6e6"
+      "bytes": 377430,
+      "sha256": "56b912844826cdb4f235606d4e42fef469ad2598a339a1d1111a9368acf227b5"
     },
     {
       "path": "knife/knife/src/ui_images.rs",
@@ -804,23 +844,28 @@
     },
     {
       "path": "knife/knife/src/vita_atlas_index.rs",
-      "bytes": 1193,
-      "sha256": "fdb7358284e6891ca6a409dd247053b34d4f127f1a9620fb92c05a5b6aae966e"
+      "bytes": 1294,
+      "sha256": "72dcdf7b9211f284fcd09615ac32a83f4388b0a14aec655a86a8beb876fc7d33"
     },
     {
       "path": "knife/knife/src/vita_audit.rs",
-      "bytes": 15913,
-      "sha256": "e1d3da335cfbb32b22cf3cdd66ad3733f5886c67604e77b36e80f145f67a8f30"
+      "bytes": 16665,
+      "sha256": "f71735752be5ad2c8340a3972c06c01d20175be84d15c9c515208d78cc432860"
     },
     {
       "path": "knife/knife/src/vita_entry.rs",
-      "bytes": 33734,
-      "sha256": "e8ea68d18b401cec22177a94be7417cb96146c864724fb5669f1100ed25f152d"
+      "bytes": 38825,
+      "sha256": "7c9ff75821c3e15215eeb100d13fadb6c171d58f38ae5790da1863cd15192eea"
+    },
+    {
+      "path": "knife/knife/src/vita_gpu_replay.rs",
+      "bytes": 25026,
+      "sha256": "8479175b3d75df110a9a098b921a647417b4b2c89e5550a116a00c29fc8c4b4a"
     },
     {
       "path": "knife/knife/src/vita_image_cache.rs",
-      "bytes": 8916,
-      "sha256": "40c5f54d5a2e2102f2d562ec1b0e5677025fcf82860e75a3aa3428874b5dd176"
+      "bytes": 9255,
+      "sha256": "c8a1fb5b827c928883f3004a0f71aebfa43f927da6ca6a0bdfd82bd0057d62cb"
     },
     {
       "path": "knife/knife/src/vita_input.rs",
@@ -884,13 +929,13 @@
     },
     {
       "path": "knife/knife-audio/src/stream_pump.rs",
-      "bytes": 15683,
-      "sha256": "a1dce227857a7e2286f8b9aa8cc279c643a16198fb02700253e93f8da04c6974"
+      "bytes": 19603,
+      "sha256": "d677f45a779337a96bf95cb9c69023c4d86ebfb629e970d55cf960bba191c093"
     },
     {
       "path": "knife/knife-audio/src/vita.rs",
-      "bytes": 36938,
-      "sha256": "6b70f4e8e630e6279d52d8192e7c2957e5a4b45bb301512eb4300fcdee2266e3"
+      "bytes": 40815,
+      "sha256": "87ad1967e066e01f66b644a5721ce2937d980910cc4b9d034d694f28860932d5"
     },
     {
       "path": "knife/knife-audio/src/vita_opus.rs",
@@ -928,6 +973,11 @@
       "sha256": "37f700e41e10c67b39bd1390873d8aa0fbd10d1b863f5294a177d54cc18b8876"
     },
     {
+      "path": "knife/knife-core/examples/verify_display_tier.rs",
+      "bytes": 1406,
+      "sha256": "684937ab27eac4f49cb9b457db465be26b07168d1b5f4a524f8677673c3c8344"
+    },
+    {
       "path": "knife/knife-core/src/exe.rs",
       "bytes": 16390,
       "sha256": "75532575d5f045adc46de3b456659993afcdfa7042487ed8ef7252507b26f87e"
@@ -944,8 +994,8 @@
     },
     {
       "path": "knife/knife-core/src/format/archive.rs",
-      "bytes": 32144,
-      "sha256": "cc56c8debdd938dfabbacb31cb4e34b18f8db55fb48e8e5016fc512885487b3b"
+      "bytes": 33879,
+      "sha256": "4d728d0e50e24422d94385e278b1a3a1f365b490c956729bc7e17f58e08c3912"
     },
     {
       "path": "knife/knife-core/src/format/archive_cache.rs",
@@ -979,8 +1029,8 @@
     },
     {
       "path": "knife/knife-core/src/format/compact.rs",
-      "bytes": 9505,
-      "sha256": "165c9402ac79b983400829c694b2e663454eecb9e8e9535c3ad47ab13b7ce4e2"
+      "bytes": 15733,
+      "sha256": "a5da5d2d983df660950cf15f8ae58799a68737893c11a162a66e0b7172203385"
     },
     {
       "path": "knife/knife-core/src/format/gxt_decode.rs",
@@ -1059,8 +1109,8 @@
     },
     {
       "path": "knife/knife-perf/src/lib.rs",
-      "bytes": 21463,
-      "sha256": "306e0f33b6dc773c7261af39d3c984fdf870023a60d80c000352e6783522e983"
+      "bytes": 22142,
+      "sha256": "0845b373274778b802898223fb996678146660ef40d2ea56eb29bc26c1198c4c"
     },
     {
       "path": "knife/knife-perf/src/memory_budget.rs",
@@ -1069,8 +1119,8 @@
     },
     {
       "path": "knife/knife-perf/src/optimizations.rs",
-      "bytes": 5845,
-      "sha256": "92680eae23a0cd677acbfeea1fb7c28fcb1f3172b980e476bc6a1916963b9db8"
+      "bytes": 14135,
+      "sha256": "c6410bdd620062f9b6e80d478c0ffff8fb16579958c3a052def0284be36a7897"
     },
     {
       "path": "knife/knife-platform-vita/Cargo.toml",
@@ -1079,8 +1129,8 @@
     },
     {
       "path": "knife/knife-platform-vita/build.rs",
-      "bytes": 6022,
-      "sha256": "9fff7631c9c38d68385263dbd1d30055626f1b743f4aec2e82793839d566cbd6"
+      "bytes": 6175,
+      "sha256": "93e1d2e01589b6d16903b8a90f9053ef58db3b43d2b59f6b0bf709108abe2b04"
     },
     {
       "path": "knife/knife-platform-vita/examples/check_assets.rs",
@@ -1109,8 +1159,8 @@
     },
     {
       "path": "knife/knife-platform-vita/src/asset_profile_tsukihime_540p.rs",
-      "bytes": 12316,
-      "sha256": "c51b926df16881a0689b25a0d49622b6bd661bda231d687d48c1b813a4ba2ffa"
+      "bytes": 12319,
+      "sha256": "88835bcd4bcad905f46d1420a7553ff6e93298d10fbb4f1f8d8087b88ddf8e23"
     },
     {
       "path": "knife/knife-platform-vita/src/audio_decode.rs",
@@ -1135,7 +1185,7 @@
     {
       "path": "knife/knife-platform-vita/src/audit.rs",
       "bytes": 3296,
-      "sha256": "73154ec67ddba2ba654cdfdd8f69d8800b0b15a8ab9bf9f4b312d9387c0e2a46"
+      "sha256": "c3e993d3af5c0b4a8468857f703e5a2986c7340a8f54fed281bfbdbf5c8af1cb"
     },
     {
       "path": "knife/knife-platform-vita/src/bin/compressed_probe.rs",
@@ -1209,8 +1259,8 @@
     },
     {
       "path": "knife/knife-platform-vita/src/gxm.rs",
-      "bytes": 29446,
-      "sha256": "90f2f5f8ed95582d222813e887826a8c886b62ea5a456ae43dc2efdef18daf4d"
+      "bytes": 33147,
+      "sha256": "0712f4cb831d39810e6e130f4192754d45da39c76412d86595e3421a87e46355"
     },
     {
       "path": "knife/knife-platform-vita/src/gxm_probe.rs",
@@ -1224,8 +1274,8 @@
     },
     {
       "path": "knife/knife-platform-vita/src/image.rs",
-      "bytes": 13162,
-      "sha256": "2ca56e7a502284a8bf6aa80c02eb72c4c493d8c530795739b0d92a4d3cf4243e"
+      "bytes": 13725,
+      "sha256": "26ce1fc3809f90c98e5459e8d03ad467e9b37e69b673fd8853b56e9f3a444e7d"
     },
     {
       "path": "knife/knife-platform-vita/src/image_probe.rs",
@@ -1309,18 +1359,53 @@
     },
     {
       "path": "knife/knife-render/src/lib.rs",
-      "bytes": 430,
-      "sha256": "1afe4979916545695cbaa03be9ff7f9db9c1d54fb65914be8064ef1fe4901670"
+      "bytes": 452,
+      "sha256": "fd795a3f7341c0fa81a0fe4c6096b6b53f93cb21c9120991526924f46bea0ed1"
+    },
+    {
+      "path": "knife/knife-render/src/target_ring.rs",
+      "bytes": 813,
+      "sha256": "71cf27c972bc56b8101e4db9e60d964d2a2d636711ad275d5aa1dc7f60e6aeb5"
     },
     {
       "path": "knife/knife-render/src/vita.rs",
-      "bytes": 157446,
-      "sha256": "d3aab760c787a7f38d34386eb44165e154c847aeb51dbad9f3c9c3c1cb236ead"
+      "bytes": 188022,
+      "sha256": "cd87baad9bbb32be8d9d7e3374e6f283221ad620faeaa2b3fa36652d25cbda5c"
+    },
+    {
+      "path": "knife/knife-render/src/vita_all_ps_tests.rs",
+      "bytes": 15360,
+      "sha256": "c3ccf766b9e9d44fea37aacdc2c003b954008b08031d8da8c757b2edf71d400b"
     },
     {
       "path": "knife/knife-render/src/vita_blend_chain.rs",
-      "bytes": 8271,
-      "sha256": "5d678b85dd9935b7439d8e6b05ce4db42731c365ed79df0c31de07d63678aa5a"
+      "bytes": 9874,
+      "sha256": "0d477dc549e5f143a79c8caaa49189d5a31c00d6085954f316fee8dfc5decf28"
+    },
+    {
+      "path": "knife/knife-render/src/vita_blur_weights_tests.rs",
+      "bytes": 2783,
+      "sha256": "85c63f87645015fb1df763df69b244335d797bec30aa20e541518983e3ff51a1"
+    },
+    {
+      "path": "knife/knife-render/src/vita_coverage.rs",
+      "bytes": 7313,
+      "sha256": "412270fcb63de136aece619bd09475e97a036c055cf8cc891a5a5d2bfd93593c"
+    },
+    {
+      "path": "knife/knife-render/src/vita_executed_work.rs",
+      "bytes": 17178,
+      "sha256": "3886de1426e925465f7e89e11e3662236604179d36f6e59964d3c0a4647cd0cd"
+    },
+    {
+      "path": "knife/knife-render/src/vita_full_ps_tests.rs",
+      "bytes": 7090,
+      "sha256": "523c35f6430eda5d9bb5fd69f45d9c4bfa063ee32208937615f63532aaf9eb7a"
+    },
+    {
+      "path": "knife/knife-render/src/vita_group_bounds_tests.rs",
+      "bytes": 20720,
+      "sha256": "64e07d9a89b74d0b873296a80c2167c29b847291684b3ff1e80cf1d61ff5f049"
     },
     {
       "path": "knife/knife-render/src/vita_pixels.rs",
@@ -1328,14 +1413,24 @@
       "sha256": "14f8f4f4a67576719726225a685fc21cf823ed356d8cb0b172a57e3d942bf10c"
     },
     {
+      "path": "knife/knife-render/src/vita_sparse_coverage.rs",
+      "bytes": 4613,
+      "sha256": "4c8e2fcbdf18eaa88dc76d58972979af35e2a3f751c4a243853d6fb1162c49f9"
+    },
+    {
       "path": "knife/knife-render/src/vita_test_backend.rs",
-      "bytes": 18702,
-      "sha256": "1f0a510478b8704fcdf1291a9ced80a0f00fc59f886cca924fe3e2ac0f185b31"
+      "bytes": 26012,
+      "sha256": "1edf0872f7c4451bf1183dafc97ad9a263bc87a28c17a119fd880c7c6ea70c8d"
     },
     {
       "path": "knife/knife-render/src/vita_tests.rs",
-      "bytes": 142559,
-      "sha256": "64579f523462d1a466d4f27945eebd0a73fe98dec9c60fdc2a84795274722498"
+      "bytes": 194556,
+      "sha256": "76717be6cee8447ca353a873a3556cd4471a579a18d5b2fe1b34763c248821a6"
+    },
+    {
+      "path": "knife/knife-render/src/vita_work_tests.rs",
+      "bytes": 5597,
+      "sha256": "6e6c937e836500f034f1923ce2edc4add8088af14ae912ec070eb4404a6917e2"
     },
     {
       "path": "knife/knife-render-api/Cargo.toml",
@@ -1343,9 +1438,19 @@
       "sha256": "1b579986ff71ae7e87d70dcd5d2e0b7f97e21586caf1ba3e87752a7ebc9de309"
     },
     {
+      "path": "knife/knife-render-api/src/experiments.rs",
+      "bytes": 13173,
+      "sha256": "fdc235dd2743b230179fd9a03c1c3812cb0bc4dd925a91237315c1b6846009d3"
+    },
+    {
       "path": "knife/knife-render-api/src/lib.rs",
-      "bytes": 7513,
-      "sha256": "770bda5e4ba66bc372eadd0f0cdc6281568c7f15c1ce37442524008750d642b5"
+      "bytes": 7535,
+      "sha256": "887e99c9e5d44ef2ed536c8c97d4310db56ca3db15ca14b7541304bb7780f10d"
+    },
+    {
+      "path": "knife/knife-render-api/tests/experiments.rs",
+      "bytes": 5989,
+      "sha256": "02f44c11caa31df16f53fe2443440669041cb485e0d91e16c6f47ef720e4acfe"
     },
     {
       "path": "knife/rust-toolchain.toml",
@@ -1384,33 +1489,33 @@
     },
     {
       "path": "knife/vita/effects_backend.inc",
-      "bytes": 64208,
-      "sha256": "6d1f47b77ba84e0bf7eb3fa5f247c057f5ada874a58314598c1e16c6ba184f3a"
+      "bytes": 91155,
+      "sha256": "a323f7c91b2e4f43d19df3667195630f4d4106eb40b723d317a5c6854ef4d8e7"
     },
     {
       "path": "knife/vita/gpu_lifetime.inc",
-      "bytes": 26125,
-      "sha256": "320dd189a13ebadab1f8af55ab127b8bef312c0c550f7a1bcf451d3f2623bf44"
+      "bytes": 26799,
+      "sha256": "b2e515ae75eb76d0990317c81a2badde5a2b37fefceb4bc1cabd69cbd99fd90a"
     },
     {
       "path": "knife/vita/gxm_backend.c",
-      "bytes": 44023,
-      "sha256": "3dec0301f22409437f30a7993159a82cccdd8c4173d1ca0dcd57dc3cf5789acd"
+      "bytes": 50708,
+      "sha256": "c942a9cc9767473c5c672e8e02c00adc5ed5e9c12c5fe20003011ed6823776ce"
     },
     {
       "path": "knife/vita/gxm_backend.h",
-      "bytes": 8569,
-      "sha256": "c686e15f8c8507ebf6ae8dc863d9e178e763acf87d87cd210f039054b03d3100"
+      "bytes": 9144,
+      "sha256": "1db7d1f8e0c286f00d65b57da54d4c70c19c83aa20e72d6345093f10288e9051"
     },
     {
       "path": "knife/vita/image_decode.c",
-      "bytes": 27123,
-      "sha256": "cda1541c44fe3d2a3452fa0f869ffb49be524b880eab10e41d997fe942ba2f09"
+      "bytes": 27530,
+      "sha256": "ad6892c5eacc9a263ed2ee22c6105e97d75bb38f1170970b21a239e1d028b3ab"
     },
     {
       "path": "knife/vita/image_decode.h",
-      "bytes": 3111,
-      "sha256": "1cadcf95f15eb56cc431392f67ff8d511ee2f109e0aa5b91f9019ed1f27bf96b"
+      "bytes": 3273,
+      "sha256": "f19d619fc318de3b6ed366f7e411ab38d727f5204cd09495d4acc595c3b281b6"
     },
     {
       "path": "knife/vita/jpeg_hw.c",
@@ -1426,6 +1531,11 @@
       "path": "knife/vita/jpeg_hw_driver.h",
       "bytes": 930,
       "sha256": "5d381262b237292b7eeb68a069b30447298422f9be29d63a03b6cd4f235aedb6"
+    },
+    {
+      "path": "knife/vita/material_variants.h",
+      "bytes": 1190,
+      "sha256": "037a702abbfb799afaf98f0ec8ac7a5b28316e224d377950766af9697f30df96"
     },
     {
       "path": "knife/vita/movie_gxm.inc",
@@ -1444,23 +1554,23 @@
     },
     {
       "path": "knife/vita/offline_shaders.c",
-      "bytes": 1149,
-      "sha256": "ab840661595ba88d32c257b9f7126e0e89968dd89c09c977ec0fbccb776379f6"
+      "bytes": 807,
+      "sha256": "63ad5b74632782bcc9e757a473028802344d4d53bdb101eb53d35438aa18acf5"
     },
     {
       "path": "knife/vita/perf_audit.c",
       "bytes": 3874,
-      "sha256": "77a4756fc7df4d035b678b3630710be10a3cb23be45b98f3bbafbfb9a5792a02"
+      "sha256": "407faa4d3a5417a02321465966d9ab4e4ee193bb573c108eb759aa2009c3153f"
     },
     {
       "path": "knife/vita/perf_audit.h",
       "bytes": 1500,
-      "sha256": "8ff7f539faf5c43d446b975e787b4d87b14f115667a5fd4c223c5e12a9863593"
+      "sha256": "a74378043d6fa8b18d798492c6bafa2da7b690ac92e051ee9f8e9869b865edca"
     },
     {
       "path": "knife/vita/perf_counters.def",
-      "bytes": 4908,
-      "sha256": "e1d503df24c9ddb21cca14e3273d0fc6af2f68ad0e5b798c1c9db9c0f2a86066"
+      "bytes": 4938,
+      "sha256": "0023f0d941288545224d801955b61b397821f327c6bb02f0ac4f27a6ee44f6e2"
     },
     {
       "path": "knife/vita/platform.c",
@@ -1474,13 +1584,13 @@
     },
     {
       "path": "knife/vita/runtime_shaders.c",
-      "bytes": 26245,
-      "sha256": "52a600a2656209a0ff105b24fecda316ec8a0d2b5406722346516a0f26be444b"
+      "bytes": 33546,
+      "sha256": "afa35d76492d2e78f3a3493742d8338e8c939aa5c5df55856b32ba7bf2a9e300"
     },
     {
       "path": "knife/vita/runtime_shaders.h",
-      "bytes": 1207,
-      "sha256": "6d753710e215e0918bdf19c1c55e8ac853b2d93f7f161ee5b1c2810014fa7bd9"
+      "bytes": 2402,
+      "sha256": "9ce8ca354d6766478a987030a48fa62287278f0b347bd3675f6f4d09f0dbcaac"
     },
     {
       "path": "knife/vita/sce_sys/icon0.png",
@@ -1529,18 +1639,18 @@
     },
     {
       "path": "knife/vita/shaders/effects.cg",
-      "bytes": 26262,
-      "sha256": "a67370f222f6c21657c14dd917cf4a42ab6af9544e4063ffe8fb7d62f7ed966d"
+      "bytes": 58069,
+      "sha256": "df7062b1d0373db1ebb00b7c0c910f31c9351ebab9a8f20d9ff2b09f8b9e1bfb"
     },
     {
       "path": "knife/vita/shaders/generated/effects.h",
-      "bytes": 1341861,
-      "sha256": "34ee0d38a402537303f1e80a3e87144f88fc8658d5001bcc6426aa768874cd6b"
+      "bytes": 2007893,
+      "sha256": "e57cdb8cbea2392f72975ec30b4bfcac3d6d2b8aa1ac8f933b6fb3da8f81b7d5"
     },
     {
       "path": "knife/vita/shaders/generated/runtime_source.h",
-      "bytes": 32118,
-      "sha256": "743c23a7cb01f7dae82ea10b0703a86a02f7a89057bd0d19f19e4f8cf34cd690"
+      "bytes": 69821,
+      "sha256": "c0ed68810664997a46b2894594cab135defe26ee64e2a081bd76f9bb39c88f2c"
     },
     {
       "path": "knife/vita/shaders/generated/shaders.h",
@@ -1578,9 +1688,19 @@
       "sha256": "aa9749f1884ab5f041949a570c3c9356931fe37d42e7ee61701d8873d97ef6e6"
     },
     {
+      "path": "knife/vita/tests/blur_weights_upload_test.c",
+      "bytes": 3200,
+      "sha256": "09aab29216a45bc44ea1e3e12a585f78b4ed0d00e12b0c10d4f074a11cf173b2"
+    },
+    {
       "path": "knife/vita/tests/effects_inputs_test.c",
-      "bytes": 19420,
-      "sha256": "37ad8efb52cbcc8c13b5823d380a8191f136682f43666755b0d0e9c9b396c0b5"
+      "bytes": 23263,
+      "sha256": "ea20d6f9843d677e49a7e93f64a8ec29794db7ae7f3f909df46980a7f6728ae0"
+    },
+    {
+      "path": "knife/vita/tests/full_ps_inputs_test.c",
+      "bytes": 4875,
+      "sha256": "ec1e0159276f114c7619971595d0979669876cf59c3a34f2aa87e4fd6023cf56"
     },
     {
       "path": "knife/vita/tests/gxm_budget_test.c",
@@ -1589,13 +1709,13 @@
     },
     {
       "path": "knife/vita/tests/gxm_compressed_test.c",
-      "bytes": 20303,
-      "sha256": "6406f4a8a20e5bcc9262bd479c68a44034224cf74a7be37e64672c5a2bb910e0"
+      "bytes": 21811,
+      "sha256": "abcdbdc422972f59dafbff78ced19c0d5ef158d2b05467416095ece5f6ff8d75"
     },
     {
       "path": "knife/vita/tests/gxm_copy_test.c",
-      "bytes": 34426,
-      "sha256": "99e0e305a77cd946ef1c499114af85f0a513385b168d49119bc1d250f1d9e3b7"
+      "bytes": 69006,
+      "sha256": "eb6f349eecae1c378347ed7e617a6e64ed0f1a4bd2e2bf4215b975b88d1780f0"
     },
     {
       "path": "knife/vita/tests/gxm_lossless_test.c",
@@ -1603,9 +1723,14 @@
       "sha256": "f1b1230b07607fba49bf65970cf043613c271b89c4a755c44f9c9e7bfb0f89c3"
     },
     {
+      "path": "knife/vita/tests/gxm_pool_test.c",
+      "bytes": 6353,
+      "sha256": "aa4d3d3d5cc35e16a15ca20a9c042a1824bd5036206cd4968d38541df015e7d6"
+    },
+    {
       "path": "knife/vita/tests/gxm_present_test.c",
-      "bytes": 9126,
-      "sha256": "83ec155e54001079437735c85f88f01717c366f2bef21e3f6fcc816c790d1fd6"
+      "bytes": 9138,
+      "sha256": "e810c3da934bab98bc6c2018bfab7231e9a4f62b8b910b7e7307aa06d3260ef4"
     },
     {
       "path": "knife/vita/tests/gxm_reservation_test.c",
@@ -1634,13 +1759,28 @@
     },
     {
       "path": "knife/vita/tests/image_decode_test.c",
-      "bytes": 12023,
-      "sha256": "6701ca70b3023e5afe3657ab38f2621f97b6f104ea1c7db6ed9bc830b3af43f7"
+      "bytes": 12582,
+      "sha256": "b2bd2f6379d3239558780c4c599856dde0b69040211a18ff82d5ecfb2d3d7380"
     },
     {
       "path": "knife/vita/tests/jpeg_hw_test.c",
       "bytes": 7156,
       "sha256": "821babca9fb14cc5508686f252af00bd92c7acc50ec5a7c47b1a71dce7ba4919"
+    },
+    {
+      "path": "knife/vita/tests/material_variants_test.c",
+      "bytes": 2179,
+      "sha256": "8a785a5fc9be5e8858a8e1d14d3d91f5115382dc971fed7e79f89a675326dd15"
+    },
+    {
+      "path": "knife/vita/tests/offline_programs_test.c",
+      "bytes": 1148,
+      "sha256": "6c03923e474cd493ef93127f2b834a197cb36826b231f6091fa294e0f18676f6"
+    },
+    {
+      "path": "knife/vita/tests/plain_ps_inputs_test.c",
+      "bytes": 4185,
+      "sha256": "02d90af3fda5faca91608c4efb22fa4f977c7d66b9129c09979d78e43d99ec36"
     },
     {
       "path": "knife/vita/tests/run_audio_decode.sh",
@@ -1651,6 +1791,16 @@
       "path": "knife/vita/tests/run_audio_output.sh",
       "bytes": 1470,
       "sha256": "961c26ce7260d320e6b050fc69376f429e93a3fc1c46ef2aefa90bc48603a10c"
+    },
+    {
+      "path": "knife/vita/tests/runtime_shader_cache_stubs.h",
+      "bytes": 363,
+      "sha256": "62501de17ae07c8dcb01be32b4121327267dd9cb65d8991ca632b7e6d859d80b"
+    },
+    {
+      "path": "knife/vita/tests/runtime_shader_cache_test.c",
+      "bytes": 15426,
+      "sha256": "fdd281b26ee912bbb5a139d7f03a0512339d6e9223a94ee82797e6a0c7d454b5"
     },
     {
       "path": "knife/vita/vendor/dependencies/include/jconfig.h",
@@ -1903,6 +2053,16 @@
       "sha256": "bcdc201a30530faa29c16418634b3e0056b7c51b160aaaf4665c9f902fb2f67b"
     },
     {
+      "path": "tools/apply-tsukihime-quality.py",
+      "bytes": 7285,
+      "sha256": "8dd6484eb36abbbc72c8851fcaea93ed45593052ff0107d5fe5b9c92e41547e2"
+    },
+    {
+      "path": "tools/build-tsukihime-display-tier.py",
+      "bytes": 6068,
+      "sha256": "ebfee991e9707c7bb83c8c9d3c351b7d16d0e0762fca574a8dd81763293ccdf5"
+    },
+    {
       "path": "tools/build-vita.py",
       "bytes": 18550,
       "sha256": "493a6a047f8fea2943493f494f1ba28df08639f8b65f19409c5cc7f3c62c885a"
@@ -1924,8 +2084,23 @@
     },
     {
       "path": "tools/compile-vita-offline-shaders.py",
-      "bytes": 11400,
-      "sha256": "f9402a53225caff1aeff00a26eb01f4c6cf8fbb440cdc9342573d8b983e89f5d"
+      "bytes": 13044,
+      "sha256": "7ba4eebe788b5f3bd875458c6ed674deb6f2b8c447b38d95c05476f251f83ba5"
+    },
+    {
+      "path": "tools/export-tsukihime-images.py",
+      "bytes": 17471,
+      "sha256": "9a84727b800ebde4e67cbbe3d591d30d216eab3d4e14a5a9dcb18591b6d85d4f"
+    },
+    {
+      "path": "tools/generate-material-variants.py",
+      "bytes": 4290,
+      "sha256": "85bb87ae8f355c3c23b71120b7f03a0cc2a4e48c2249528a7e7df366e679daa9"
+    },
+    {
+      "path": "tools/generate-ps-operation-shaders.py",
+      "bytes": 5478,
+      "sha256": "97445bb7cff332c6780c0989f530e4fff3b1fedd5c2d5b2b969821d7ced3af9a"
     },
     {
       "path": "tools/generate-runtime-shaders.py",
@@ -1934,8 +2109,8 @@
     },
     {
       "path": "tools/generate-vita-atlas-index.py",
-      "bytes": 4520,
-      "sha256": "61b98306c977c9a52455d2b318a5b058b2b334c33f8c02aec2a9064280850a17"
+      "bytes": 4586,
+      "sha256": "720e28a3a361935929d9404193358c8847b73339e6c3fe5c7de51932d235d77b"
     },
     {
       "path": "tools/generate-vita-stream-index.py",
@@ -1953,14 +2128,19 @@
       "sha256": "bfd05c434c9cb5d69c534de2cbc6c2568de57a02f8669d3716438433e21b83a4"
     },
     {
+      "path": "tools/image-export-gxt.rs",
+      "bytes": 991,
+      "sha256": "86cfc8fdc7a4a017705defd343687f6c090b3bbcd26873151fea7553a4a7afb2"
+    },
+    {
       "path": "tools/make-tsukihime-ja-zc.py",
       "bytes": 13955,
       "sha256": "0fcf94e9e441817dfc4bc48a4c4535820d0746dd1e4a808e11137ffed343d9b0"
     },
     {
       "path": "tools/migrate-vita-native-color.py",
-      "bytes": 22572,
-      "sha256": "6237f7546abc3a8a32905eae81750a6648414117124aa72857d8f13d18d83510"
+      "bytes": 22215,
+      "sha256": "46450bb8260d16d541ec1f8483e1874d5e580bc59d2d579762ff48634556277e"
     },
     {
       "path": "tools/native-color-blocks.c",
@@ -1968,9 +2148,24 @@
       "sha256": "102ffc8f7d253f9d7b3a6cc25fd9c58743155041b5ece4e1081a50c330b72915"
     },
     {
+      "path": "tools/prepare_vita_ui_ranges.py",
+      "bytes": 9740,
+      "sha256": "74ce35c59e3e3bb236afcbe7e6de184b5da6afa93eae5766d74bcb0fef95d6ec"
+    },
+    {
+      "path": "tools/rebuild-tsukihime-quality.py",
+      "bytes": 16780,
+      "sha256": "dec72cd6ceb54b7a59c6927a85a7d5881bd617aad6eb99d09ea42d8adbac5978"
+    },
+    {
       "path": "tools/repair-tsukihime-assets.py",
       "bytes": 11789,
       "sha256": "212ecae7deee440756d29e1f65cd1daab408aafc1ffb11724e77f8a13c655cf3"
+    },
+    {
+      "path": "tools/restore_tsukihime_quality.py",
+      "bytes": 17639,
+      "sha256": "d4c0a72431f098297b2112a1f850b73eb989e3dec07a48c23f59d38226ea0777"
     },
     {
       "path": "tools/sanitize-vita-elf.py",
@@ -1983,9 +2178,24 @@
       "sha256": "f9aed4d07f414ca48b8a2a73338487c308e4b6dc718edb1c68d02c1eff0666da"
     },
     {
+      "path": "tools/test_export_tsukihime_images.py",
+      "bytes": 2957,
+      "sha256": "639e3a8b237ab1327b8e1f99a6b304fc90aeabe4d8fdf853992b3960afd6d1e9"
+    },
+    {
       "path": "tools/test_offline_shaders.py",
-      "bytes": 3206,
-      "sha256": "04ab8149f98b3b1357bf417d53db112bc0dc9594f3b491ce4fdfc0ea501a21a1"
+      "bytes": 3313,
+      "sha256": "7a4beea0a212f5e44059cc96f8fb63b85ecd56d01eb5f9105b3aa9ca258388ff"
+    },
+    {
+      "path": "tools/test_prepare_vita_ui_ranges.py",
+      "bytes": 6285,
+      "sha256": "496b79cff99440fd5cc6b08004289003e815440d49e08fa924fdfa40219422f0"
+    },
+    {
+      "path": "tools/test_rebuild_tsukihime_quality.py",
+      "bytes": 3899,
+      "sha256": "86e7da60df11d7e14a1756773a25d50d7b974f35928dc7f63ee58310d263b042"
     },
     {
       "path": "tools/test_tsukihime_bilingual.py",
@@ -1993,24 +2203,34 @@
       "sha256": "8a23eae32e8893e14cc51814082582781c43f809631fb39041cc994b2e267576"
     },
     {
+      "path": "tools/test_tsukihime_display_tier.py",
+      "bytes": 4011,
+      "sha256": "0323eaa974b59029e2226559609c88e27430a87d8a9997469ab09bf542864bde"
+    },
+    {
       "path": "tools/test_tsukihime_stability.py",
       "bytes": 5405,
       "sha256": "6958277c5ab2126f6afcee4cf01b9678952922371c1467e29cad1b3b148f551d"
     },
     {
+      "path": "tools/verify-tsukihime-display-tier.py",
+      "bytes": 6446,
+      "sha256": "75a4ae74f5fb1f27d173b94d537fc14235fd76fd8c3049417be23aa6cfabc7a6"
+    },
+    {
       "path": "tools/verify-tsukihime-runtime-assets.py",
-      "bytes": 9397,
-      "sha256": "2a45b84011639be66510a1578bd43ece0b2b14eb517a700dcf2f729bb0ffc9dd"
+      "bytes": 9884,
+      "sha256": "0ede900ece4763b9f5600f9ea4d56ebde5fd997fb49bfe4fab8506881f57b829"
     },
     {
       "path": "tools/vita-build-receipt.py",
-      "bytes": 14381,
-      "sha256": "95ab7bca3bf12d2c70a797c907b230870d38e5320041ac84a54c7e158b5c50b0"
+      "bytes": 15126,
+      "sha256": "5e03d5b78c891cd88250668d8e608b2a2300250f486dc0b66b790caa4884bb32"
     },
     {
       "path": "tools/vita_image_metadata.py",
-      "bytes": 4852,
-      "sha256": "84c370bb888350a05b01a01e528e71497cdc90fea2833acb45fd8c4c26a8ac36"
+      "bytes": 6476,
+      "sha256": "426cc12327e96f5c8e1d9618827746dc53a1db3dd7533e2c4f2110d1a9445f60"
     }
   ],
   "runtime_verified": false,

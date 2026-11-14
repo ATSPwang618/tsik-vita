@@ -2,10 +2,6 @@
 
 use crate::gallery_table::{CG_ALIASES, CG_GROUPS, CG_GROUPS_OVERSEAS, CG_ORIGINS, CgEntry};
 
-/// Thumbnail atlas `cg_thumb_all` (CG_THUMB_PARTS_JA): 36 x 55 cells of 154 x 88, indexed by entry id.
-pub const THUMB_COLS: u32 = 36;
-pub const THUMB_W: f32 = 154.0;
-pub const THUMB_H: f32 = 88.0;
 /// RDED bit that unlocks every CG (set by the final Q&A scene).
 const ALL_CG_BIT: usize = 557;
 

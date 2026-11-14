@@ -60,6 +60,30 @@ def image_info(data):
     return info
 
 
+def native_display(data):
+    """Return the display KIMG and total envelope; ordinary image_info stays CPU-low."""
+    low = image_info(data); end = low['envelope_bytes']; tail = data[end:]
+    if not tail or not any(tail): return data[:end], end
+    require(len(tail) >= 16 and tail[:4] == b'KQHD', 'display-tier extension')
+    version, length, flags = struct.unpack_from('<III', tail, 4)
+    require(version == 1 and flags == 0 and length <= 512*1024+96, 'display-tier header')
+    total = end+16+length
+    require(total <= len(data), 'truncated display tier')
+    raw = data[end+16:total]; high = image_info(raw)
+    require(high['envelope_bytes'] == length, 'nested display tier')
+    require(total == len(data) or (len(data) == align(total,2048) and not any(data[total:])), 'display-tier trailing')
+    require(low['codec'] == high['codec'] == 9 and low['logical'] == high['logical'], 'display-tier identity')
+    require(low['format'] in ('dxt1', 'dxt5'), 'display tier requires DXT1 or DXT5')
+    require(low['format'] == high['format'] and low['backing'] == high['backing']
+            and low['gpu_payload_bytes'] == high['gpu_payload_bytes'], 'display-tier storage')
+    require(data[80:88] == raw[80:88], 'display-tier layout')
+    lw,lh=low['physical']; hw,hh=high['physical']
+    require(hw>=lw and hh>=lh and (hw,hh)!=(lw,lh) and hw<=min(960,lw*2) and hh<=min(960,lh*2), 'display-tier dimensions')
+    require(abs(hw*lh-hh*lw)<=max(lw,lh), 'display-tier aspect')
+    require(align(lw,8)*lh*4<=512*1024, 'display-tier CPU budget')
+    return raw,total
+
+
 def images_in(data):
     if data[:4] == b"KIMG":
         return [("", image_info(data))]
@@ -78,7 +102,7 @@ def images_in(data):
         p += nl
         out.append((name, image_info(data[p:p + il])))
         p += il
-    require(p == len(data), "KATL trailing bytes")
+    require(p == len(data) or (len(data) == align(p, 2048) and not any(data[p:])), "KATL trailing bytes")
     return out
 
 

@@ -80,6 +80,9 @@ int32_t kv_gxm_texture_seal(KvGxm *g, KvGxmTexture *texture);
 /* Triangle-list vertices follow the selected shader ABI: ordinary uniforms are
    equal across the draw; RimText28 has per-triangle hx/xyz and shared RGB24. IDs match
    Rust EffectShader / EffectBlend; params is two complete float4 uniforms. */
+/* Copies one <=33-element F32 group; the next BlurWeights draw validates and consumes it. */
+int32_t kv_gxm_set_blur_weights(KvGxm *g, float sigma, uint32_t half_taps,
+    const float *weights, uint32_t count);
 int32_t kv_gxm_draw_effect(KvGxm *g, const KvEffectVertex *vertices, uint32_t count,
     uint32_t shader, uint32_t blend, const KvGxmTexture *const textures[4], const float params[8]);
 int32_t kv_gxm_copy_texture(KvGxm *g, const KvGxmTexture *source, KvGxmTexture *destination);
@@ -94,7 +97,8 @@ int32_t kv_gxm_begin_batch(KvGxm *g, uint32_t basic_quads, uint32_t effect_verti
    Omitted plans retain conservative ordering. Draw validates missed hazards. */
 int32_t kv_gxm_scene_plan(KvGxm *g, KvGxmTexture *target,
     const KvGxmTexture *const *reads, uint32_t count, uint32_t kind);
-/* Physical pool slack and retired owners remain included in cdram_available. */
+/* Small pooled slices charge 64-byte granules; >=256 KiB payloads own whole
+   256 KiB-aligned pages so their tail cannot pin large retired image pages. */
 int32_t kv_gxm_texture_charge(uint32_t payload_bytes, uint32_t *out);
 /* Hold one real pixel allocation for the next matching texture. Returns 1 if
    reserved, 0 for clean CDRAM pressure, negative for a non-recoverable error.
@@ -120,11 +124,15 @@ int32_t kv_gxm_dev_swap_display_surface(KvGxm *g, KvGxmTexture *texture);
 /* Copies the completed front buffer, tightly packed RGBA8, 960x544. */
 int32_t kv_gxm_readback(KvGxm *g, uint8_t *rgba, uint32_t capacity);
 int32_t kv_gxm_stats(const KvGxm *g, KvGxmStats *out);
-/* Creating thread only. Returns the tighter of this owner's remaining CDRAM
-   policy (including its parameter reserve) and the kernel's current free
-   CDRAM bytes. A query/owner/accounting failure returns an error, never a
+/* Creating thread only. Includes fully empty pool pages reclaimable before
+   growth and the largest contiguous reusable span, without summing live-page
+   holes. New mapping remains bounded by both policy and kernel free bytes.
+   A query/owner/accounting failure returns an error, never a
    fabricated allowance; no reservation against concurrent OS users is implied. */
 int32_t kv_gxm_cdram_available(const KvGxm *g, uint32_t *out);
+/* Last texture create failed specifically at CDRAM budget/kernel allocation.
+   Validation, mapping, descriptor and unsafe rollback errors are not retryable. */
+uint32_t kv_gxm_texture_allocation_failed(const KvGxm *g);
 const char *kv_gxm_error(const KvGxm *g);
 /* Drains GPU/display work before retiring resources. Failure retains the owner
    for another destroy call only; all rendering is disabled after the attempt. */

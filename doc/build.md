@@ -40,15 +40,15 @@ Windows：
 
 ## Shader 与生成文件
 
-普通月姬 VPK 构建直接使用内嵌的 109 个 GXP，不需要 `libshacccg.suprx`。CMake 会验证生成文件与输入身份。修改 Cg 后使用唯一入口 `compile-vita-offline-shaders.py`；修改共享运行时源码时同步 `generate-runtime-shaders.py`。完整命令与回归见[Shader 手册](shaders.md)。
+普通月姬 VPK 构建直接使用内嵌的 166 个 GXP，不需要 `libshacccg.suprx`。CMake 会验证生成文件与输入身份。修改 Cg 后使用唯一入口 `compile-vita-offline-shaders.py`；修改共享运行时源码时同步 `generate-runtime-shaders.py`。完整命令与回归见[Shader 手册](shaders.md)。
 
 旧的两个部分 PowerShell shader 生成器已经移除，避免覆盖完整清单。非月姬 variant 仍保留自己的 runtime shader 路径，不因本项目默认离线化而删去公共后端。
 
 ## 打包默认与产物
 
-- 最终产物：`release/knife-vita-tsukihime-540p.vpk`；release 仅保留最终 VPK。
+- 最终产物：`release/knife-vita-tsukihime-540p.vpk`；release另保留画质对比图与`symbols/`下当前版本的压缩ELF/map；不保存重复EBOOT和旧VPK。
 - 构建中间目录：`.work/vita/game-release-tsukihime-540p/`，包含日志、ELF、map、SELF、临时 VPK 和收据；Rust cache 可在外部。
-- 当前交付 tag：`tsukihime540-offline-shaders-20261106`，通过 `KNIFE_BUILD_TAG` 指定；不要把同一 tag 当作任何修改后产物的证明。
+- 当前交付 tag：`tsukihime540-display-tier-20261114`，通过 `KNIFE_BUILD_TAG` 指定；不要把同一 tag 当作任何修改后产物的证明。
 - 默认后台控制台开启，`KNIFE_VITA_QUIET=0`、`KNIFE_PERF_CONSOLE=1`；无 DEV 逐帧文件日志与运行帧数上限。普通玩家不需要开关 TXT。
 - 只构建 VPK 不需要复制 dist 或重新解包游戏。素材实际变化才需要重新生成配套索引。
 
@@ -56,7 +56,9 @@ Windows：
 
 核对 ELF 架构、包 TITLE / SFO、ZIP 成员 SHA / CRC、当前 LiveArea、输入清单，以及素材 profile / atlas / stream 的一致性。当前已验证产物身份集中在[验证手册](validation.md)。
 
-2026-11-06 本次整理只调整文档与维护 / 离线转换工具，运行时代码、shader 字节、LiveArea 和素材未改，保留现有 VPK。构建收据是产生时的不可变事实，维护工具的后续清理不能通过改写旧收据冒充重新构建。
+2026-11-14 显示层版本已重新构建ARM32 VPK，包含严格双层解析和普通原生DXT选路，日志默认开启。资源改动后重新生成素材profile、atlas和stream身份；见[显示层画质](display-tier-quality.md)。
+
+历史：2026-11-13 已重新构建 ARM32 VPK，包含本轮运行时和 166 程序离线 shader 更新，并绑定新 UI 清单。旧 11 月 6 日收据已归档；打包时输入、包成员和哈希见 current-build.json。随后仓库维护只删除无用常量和失效工具，沿用该包；两项源码身份差异另记于[维护收据](evidence/repository-maintenance-20261113.json)。
 
 ## 桌面、探针与清理
 

@@ -57,9 +57,9 @@ SELECT 可切换保持比例的铺满显示，代价是裁掉部分上下内容�
 ## 没有实时日志或优化未启用
 
 - VitaDeck 先开日志接收，确认 CatLog 为已工作的配置；FTP 连通不证明日志通道连通。
-- 启动月姬 TITLE ID `KNIF00541`，核对日志 tag `tsukihime540-offline-shaders-20261106`。
+- 启动月姬 TITLE ID `KNIF00541`，核对日志 tag `tsukihime540-mofa-sync-20261113`。
 - 正常不需要 TXT。若先前创建过 `perf-enable.txt` 或 `optimization-profile.txt`，检查是否覆盖了默认配置；开发选项详见[性能](performance.md)。
 - 离线包不读取旧 shader cache；日志应有 `mode=offline`。专用变体准入不足时结合 shader capabilities 与错误日志排查，见[Shader](shaders.md)。
 - 上一 `tsukihime540-ui-log-20261102` 的玩家日志证明那一版链路曾有输出，不等于当前包已重新实测。
 
-SDK doubles、宿主解码和编译通过的边界见[验证记录](validation.md)。当前清理不改变运行时程序，也没有绕过任何故障检查。
+SDK doubles、宿主解码和编译通过的边界见[验证记录](validation.md)。本轮迁移保留素材和物理预留检查；资源压力新增有界恢复与最近剧情点自动存档。安装后首次应确认 CONTINUE、title、三角菜单和原失败场景。

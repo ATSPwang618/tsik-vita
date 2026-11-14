@@ -30,6 +30,8 @@ mod focus;
 mod shake;
 mod ghost;
 mod records;
+#[cfg(any(target_os = "vita", test))]
+mod resource_checkpoint;
 mod story_movie;
 mod teatime;
 mod witch_log;
@@ -521,26 +523,38 @@ impl Default for Settings {
 static GROUP_SHAPES: std::sync::Mutex<Vec<((u8, u8), u32)>> = std::sync::Mutex::new(Vec::new());
 /// Groups seen, and how many have the single-layer + single-mask shape that could be
 /// composited inline instead of through two surfaces.
+#[cfg(target_os = "vita")]
 static GROUP_TOTAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Frames that re-rendered the stage, and how many of them had exactly the same draw
 /// list as the frame before. A high ratio means the stage could be cached instead of
 /// rebuilding ~40 layer draws every frame.
+#[cfg(target_os = "vita")]
 static STAGE_FRAMES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(target_os = "vita")]
 static STAGE_REPEATS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(target_os = "vita")]
 static LAST_STAGE_HASH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Per-draw hashes of the previous frame, to count how many layers changed and whether
 /// the changed ones form one contiguous run (which decides if the static part can be
 /// cached as one segment).
+#[cfg(target_os = "vita")]
 static LAST_LAYER_HASHES: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
+#[cfg(target_os = "vita")]
 static LAYER_FRAMES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(target_os = "vita")]
 static CHANGED_0: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(target_os = "vita")]
 static CHANGED_1: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(target_os = "vita")]
 static CHANGED_SOME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(target_os = "vita")]
 static CONTIGUOUS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Layer groups whose mask is a single full-canvas opaque white quad and whose opacity is 1.
 /// Those groups composite to exactly their layer stack, so the three surface passes can be
 /// replaced by a direct draw into the stage.
+#[cfg(target_os = "vita")]
 static NEUTRAL_GROUPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg(target_os = "vita")]
 static GROUP_INLINE_CANDIDATES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 #[cfg(target_os = "vita")]
@@ -773,7 +787,9 @@ pub struct Game {
     page_ring: (Option<u64>, Option<u64>),
     /// What a save writes (the exe's in-memory record, sub_527F0): the state as the first message of the
     /// current page started (F823 <= 1, never a choice), so a save resumes at the start of its page
-    save_point: Option<crate::save::SaveData>,
+    save_point: Option<Arc<crate::save::SaveData>>,
+    #[cfg(target_os = "vita")]
+    recovery_checkpoint: resource_checkpoint::Checkpoint<crate::save::SaveData>,
     /// The stage backup block (off_AE08D0, record +6664): the stage as it was before the first stage command
     /// since the last refresh (F991 = 0), or at the last FADS, VPLY, MSAD, WTTM or `_Z` message / label that
     /// found F991 set. None until the first refresh (the current stage is written then).
@@ -935,6 +951,8 @@ pub struct Game {
     group_cache: group_cache::Cache,
     #[cfg(target_os = "vita")]
     stage_prefix: stage_prefix::Cache,
+    #[cfg(target_os = "vita")]
+    vita_gpu_replay: crate::vita_gpu_replay::CaptureState,
     #[cfg(not(target_os = "vita"))]
     group_composite_rt: Option<RenderTarget>,
     /// FCLN focus lines / falling notes, the stage byte that restarts them on load (6569) and their
@@ -1146,6 +1164,8 @@ impl Game {
             speed: 1,
             history: Default::default(),
             save_point: None,
+            #[cfg(target_os = "vita")]
+            recovery_checkpoint: Default::default(),
             stage_backup: None,
             scene_ring: Vec::new(),
             scene_msgs: 0,
@@ -1235,6 +1255,8 @@ impl Game {
             group_cache: group_cache::Cache::default(),
             #[cfg(target_os = "vita")]
             stage_prefix: stage_prefix::Cache::default(),
+            #[cfg(target_os = "vita")]
+            vita_gpu_replay: crate::vita_gpu_replay::CaptureState::default(),
             #[cfg(not(target_os = "vita"))]
             group_composite_rt: None,
             focus: focus::Focus::default(),
@@ -1294,6 +1316,7 @@ impl Game {
         self.resource_command = None;
         self.resource_pending = false;
         self.resource_error = None;
+        self.recovery_checkpoint.clear_fault();
         knife_perf::gauge_set(knife_perf::Gauge::AsyncBakeLayers, 0);
         self.assets.reset_image_needed_context();
     }
@@ -1330,7 +1353,20 @@ impl Game {
     fn stch_image_needed(&mut self, r: &Renderer, name: &str, bake: crate::grade::Bake)
         -> Option<Arc<crate::assets::Image>>
     {
-        match self.assets.poll_image_needed(r, name, bake) {
+        if self.resource_command.is_none() && !self.assets.image_cached(name, bake)
+            && r.vita_cache_headroom().is_ok_and(|n|
+                n < 4 * 1024 * 1024 + knife_perf::memory_budget::GPU_CACHE_SPARE_BYTES)
+        {
+            self.text_cache.trim(0);
+            self.vita_release_optional_render_targets(r);
+        }
+        let result = self.assets.poll_image_needed(r, name, bake);
+        let result = if let crate::assets::ImageNeeded::Pressure(error) = result {
+            self.vita_reclaim_resource_pressure(r);
+            self.resource_event("allocation_retry", &error);
+            crate::assets::ImageNeeded::Pending
+        } else { result };
+        match result {
             crate::assets::ImageNeeded::Ready(image) => Some(image),
             crate::assets::ImageNeeded::Pending => {
                 if self.resource_command.is_none() {
@@ -1347,6 +1383,7 @@ impl Game {
                 self.resource_pending = true;
                 None
             }
+            crate::assets::ImageNeeded::Pressure(_) => unreachable!("pressure converted to a pending command"),
         }
     }
 
@@ -2318,7 +2355,7 @@ impl Game {
         // 0x6e7a0: the save point keeps the newest scene point as its previous entry (sub_527F0); not while
         // byte_146E648 (a rewound message, until the next push) is set
         if !locked && self.var("F823") <= 1 && !self.ring_restored {
-            self.save_point = Some(self.with_scene_prev(s));
+            self.set_save_point(self.with_scene_prev(s));
         }
     }
 
@@ -2332,7 +2369,7 @@ impl Game {
         h.data.preview = preview;
         let (d, locked, kind) = (h.data.clone(), h.locked, h.kind);
         if !locked && !matches!(kind, 11 | 12) && self.var("F823") <= 1 && !self.ring_restored {
-            self.save_point = Some(self.with_scene_prev(d));
+            self.set_save_point(self.with_scene_prev(d));
         }
     }
 
@@ -2759,7 +2796,7 @@ impl Game {
     /// entry; otherwise the save point stays.
     fn restore_save_point(&mut self, d: &crate::save::SaveData, locked: bool, kind: u16) {
         if !locked && !matches!(kind, 11 | 12) && d.choice.is_none() && entry_f823(d) <= 1 {
-            self.save_point = Some(self.with_scene_prev(d.clone()));
+            self.set_save_point(self.with_scene_prev(d.clone()));
         }
     }
 
@@ -4193,7 +4230,7 @@ impl Game {
                     (ScenePoint { data: h.data.clone(), serial: None }, h.locked, h.kind)
                 };
                 if !entry_locked && !matches!(entry_kind, 11 | 12) && self.var("F823") <= 1 && !self.ring_restored {
-                    self.save_point = Some(self.with_scene_prev(point.data.clone()));
+                    self.set_save_point(self.with_scene_prev(point.data.clone()));
                 }
                 if flags & 4 == 0 && !locked {
                     if self.scene_ring.len() >= SCENE_POINTS {
@@ -6313,7 +6350,7 @@ impl Game {
             let y = CANVAS_H as f32 * 0.08;
             out.push(Quad::rect(r.white.clone(), [x, y, CANVAS_W as f32 * 0.84, 112.0], [0.0, 0.0, 0.0, 0.9]));
             self.font.draw_str_slot(r, &mut out,
-                "资源加载失败，剧情已暂停。请打开菜单重新读档。",
+                self.recovery_checkpoint.notice,
                 [36.0, 36.0], 0.0, [x + 20.0, y + 64.0], [1.0; 4]);
         }
         out
@@ -6400,6 +6437,7 @@ impl Game {
     /// with 0 or 1 pixel quads can be composited inline instead of through two surfaces,
     /// which is what decides how far the group path can be reduced.
     /// "frames:singles:runs:contiguous" for the per-layer change distribution.
+    #[cfg(target_os = "vita")]
     pub fn layer_change_summary() -> String {
         let frames = LAYER_FRAMES.load(std::sync::atomic::Ordering::Relaxed);
         let singles = CHANGED_1.load(std::sync::atomic::Ordering::Relaxed);
@@ -6410,25 +6448,37 @@ impl Game {
     }
 
     /// "stage frames:repeats", to size the value of caching the stage composite.
+    #[cfg(target_os = "vita")]
     pub fn stage_repeat_summary() -> String {
         let frames = STAGE_FRAMES.load(std::sync::atomic::Ordering::Relaxed);
         let repeats = STAGE_REPEATS.load(std::sync::atomic::Ordering::Relaxed);
         format!("{frames}:{repeats}")
     }
 
+    #[cfg(target_os = "vita")]
     pub fn group_shape_summary() -> String {
+        #[cfg(target_os = "vita")]
+        {
         let Ok(table) = GROUP_SHAPES.lock() else { return String::new() };
         let total = GROUP_TOTAL.load(std::sync::atomic::Ordering::Relaxed);
         let candidates = GROUP_INLINE_CANDIDATES.load(std::sync::atomic::Ordering::Relaxed);
         format!("total:{total} inline-able:{candidates} ")
             + &table.iter().map(|((p, m), n)| format!("{p}/{m}:{n}")).collect::<Vec<_>>().join(" ")
+        }
     }
 
-    fn render_stage(&mut self, r: &mut Renderer, enc: &mut CommandEncoder) {
+    fn render_stage(&mut self, r: &mut Renderer, enc: &mut CommandEncoder) -> anyhow::Result<()> {
+        #[cfg(target_os = "vita")]
         use crate::stage::Draw;
         #[cfg(target_os = "vita")]
         self.group_cache.begin_frame();
         let draws = self.stage.draws(&r.white, &self.border);
+        #[cfg(target_os = "vita")]
+        {
+            let origin = self.vita_gpu_replay_origin();
+            self.vita_gpu_replay.capture(&draws, &r.white, origin,
+                self.stage.backdrop_drawn, self.stage_rt.tex.physical_size());
+        }
         #[cfg(target_os = "vita")]
         if self.group_rt.is_none() && draws.iter().any(|d| !matches!(d, Draw::Stage(_))) {
             // First-use mandatory group targets precede optional ring admission.
@@ -6437,7 +6487,10 @@ impl Game {
             if r.vita_cache_headroom().unwrap_or(0) < bytes * 2 + knife_perf::memory_budget::GPU_CACHE_SPARE_BYTES {
                 self.vita_release_optional_render_targets(r);
             }
-            self.group_targets(r, enc);
+            let pair = [self.vita_scene_target(r, CANVAS_W, CANVAS_H, "group pixel")?,
+                self.vita_scene_target(r, CANVAS_W, CANVAS_H, "group mask")?];
+            for rt in &pair { r.draw(enc, rt, Some([0.0; 4]), &[]); }
+            self.group_rt = Some(pair);
         }
         #[cfg(target_os = "vita")]
         {
@@ -6526,9 +6579,17 @@ impl Game {
             }
             if deterministic && !alias && self.stage_producer.matches(&key, &self.stage_rt) {
                 knife_perf::add(knife_perf::Metric::StageReuse, 0, 0);
-                return;
+                return Ok(());
             }
             let upcoming: Vec<Quad> = inputs.iter().map(|q| (*q).clone()).collect();
+            if deterministic && !alias {
+                let output = self.stage_producer.output_identity();
+                self.stage_ring.restore_if(&mut self.stage_rt, output, &upcoming, 1);
+                if self.stage_producer.matches(&key, &self.stage_rt) {
+                    knife_perf::add(knife_perf::Metric::StageReuse, 0, 0);
+                    return Ok(());
+                }
+            }
             self.stage_ring.rotate(r, enc, &mut self.stage_rt, &upcoming, 1);
             self.stage_producer.commit(key, &inputs, &self.stage_rt);
         }
@@ -6537,6 +6598,68 @@ impl Game {
         self.render_stage_draws(r, enc, draws);
         #[cfg(target_os = "vita")]
         self.stage_producer.finish(&self.stage_rt);
+        Ok(())
+    }
+
+    /// Arm before an ordinary render, then take the captured production list
+    /// only after that frame was submitted successfully. No extra Stage::draws
+    /// or update/save step is run by the capture itself.
+    #[cfg(target_os = "vita")]
+    pub fn vita_gpu_replay_arm(&mut self) -> anyhow::Result<()> {
+        anyhow::ensure!(self.story_movie.is_none() && self.movie.is_none() && !self.gallery_movie,
+            "GPU replay is unavailable while a movie is active");
+        self.vita_gpu_replay.arm()
+    }
+
+    #[cfg(target_os = "vita")]
+    pub fn vita_gpu_replay_take_capture(&mut self)
+        -> Option<anyhow::Result<crate::vita_gpu_replay::FrozenStage>>
+    {
+        self.vita_gpu_replay.take()
+    }
+
+    #[cfg(target_os = "vita")]
+    pub(crate) fn vita_gpu_replay_origin(&self) -> crate::vita_gpu_replay::Origin {
+        crate::vita_gpu_replay::Origin { scene: self.scene_index, pc: self.pc,
+            update_frame: self.frame_no, frame_ms_bits: self.frame_ms.to_bits(), time_bits: self.time.to_bits() }
+    }
+
+    #[cfg(target_os = "vita")]
+    pub(crate) fn vita_gpu_replay_production_targets(&self) -> [(usize,u64); 4] {
+        let pair = self.group_rt.as_ref();
+        [self.stage_rt.tex.render_identity(), self.scene_rt.tex.render_identity(),
+            pair.map_or((0,0),|p| p[0].tex.render_identity()),
+            pair.map_or((0,0),|p| p[1].tex.render_identity())]
+    }
+
+    #[cfg(target_os = "vita")]
+    pub(crate) fn vita_gpu_replay_record(&mut self, r: &mut Renderer, enc: &mut CommandEncoder,
+        frozen: &crate::vita_gpu_replay::FrozenStage, targets: &mut crate::vita_gpu_replay::ReplayTargets)
+    {
+        // Every fallible submission happens after these fields have already
+        // been restored. Replays use fresh local memoization, preserving all
+        // production cache owners, signatures and persistent group pixels.
+        std::mem::swap(&mut self.stage_rt,&mut targets.stage);
+        if let Some(scratch) = &mut targets.scratch { std::mem::swap(&mut self.scene_rt,scratch); }
+        std::mem::swap(&mut self.group_rt,&mut targets.groups);
+        let production_groups = std::mem::take(&mut self.group_cache);
+        let production_prefix = std::mem::take(&mut self.stage_prefix);
+        let backdrop = std::mem::replace(&mut self.stage.backdrop_drawn,frozen.backdrop);
+        // `render_stage_draws` contains a few production `expect` guards for
+        // impossible cache/target states. Replay must not leave these swapped
+        // owners behind if a diagnostic allocation or native admission turns
+        // one of those guards into a panic, so catch and resume only after the
+        // complete restoration below.
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.render_stage_draws(r,enc,frozen.draws.clone());
+        })).err();
+        self.stage.backdrop_drawn = backdrop;
+        self.stage_prefix = production_prefix;
+        self.group_cache = production_groups;
+        std::mem::swap(&mut self.group_rt,&mut targets.groups);
+        if let Some(scratch) = &mut targets.scratch { std::mem::swap(&mut self.scene_rt,scratch); }
+        std::mem::swap(&mut self.stage_rt,&mut targets.stage);
+        if let Some(payload) = panic { std::panic::resume_unwind(payload); }
     }
 
     fn render_stage_draws(&mut self, r: &mut Renderer, enc: &mut CommandEncoder,
@@ -6621,20 +6744,18 @@ impl Game {
         // Group surface draws are buffered per target: a pass costs 8-20 ms on hardware
         // regardless of how few quads it holds, and alternating stage/group draws used to
         // open one pass per layer. Buffering gives each target one pass per composite.
+        #[cfg(target_os = "vita")]
         let mut pending: [Vec<Quad>; 2] = [Vec::new(), Vec::new()];
+        #[cfg(target_os = "vita")]
         let mut pending_clear: [bool; 2] = [false, false];
         // Quads seen since the last composite, for the shape histogram.
+        #[cfg(target_os = "vita")]
         let mut group_pixels = 0u8;
+        #[cfg(target_os = "vita")]
         let mut group_masks = 0u8;
-        // Group compositing costs three passes per layer group (pixel surface, mask
-        // surface, composite) and a heavy scene has a dozen of them. Flattening draws the
-        // group's layers straight into the stage and drops the mask, which loses masked and
-        // PS-blended layer effects in exchange for those passes.
-        // Off: every layer group carries a mask (measured shapes 2/2, 3/2, 5/1), so dropping
-        // the mask pass made masked glows show their raw sprite rectangle on hardware.
-        let flatten_groups = false;
         // True while the mask surface is known to be all zeros, which makes the group's
         // composite a no-op.
+        #[cfg(target_os = "vita")]
         let mut mask_clean = true;
         for d in draws {
             let quad = match d {
@@ -6649,47 +6770,8 @@ impl Game {
                         group_pixels = 0;
                         group_masks = 0;
                     }
-                    // A plain alpha group at full opacity can be drawn per layer with the mask
-                    // sampled as a texture, which removes the pixel-surface pass and the
-                    // composite pass. Other blends keep the surface path: their composite
-                    // applies the group blend and opacity to the group as a whole.
-                    #[cfg(target_os = "vita")]
-                    {
-                        // Disabled: on hardware this made whole background layers disappear
-                        // (only a mask-shaped strip of the scene remained), so the per-layer
-                        // mask product is not equivalent to the surface composite here.
-                        // Keep the actual surface composite. Mask alpha=1 alone does
-                        // not permit flattening arbitrary pixel blends: Opaque/PS
-                        // writes and intermediate RGBA8 rounding change the result.
-                        let mask_as_texture = false;
-                        let simple = mask_as_texture
-                            && (alpha - 1.0).abs() < 1e-6
-                            && matches!(blend, Blend::Alpha | Blend::Over)
-                            // The masked path replaces the rule slot with the mask and uses the
-                            // sprite shader, so it must not swallow a layer rule or a shade that
-                            // computes colour differently.
-                            && pending[0].iter().all(|q| q.rule.is_none()
-                                && q.shade == Shade::Sprite);
-                        if simple && !pending[0].is_empty() {
-                            // The mask pass cannot run inside the open stage pass.
-                            r.draw(enc, &self.stage_rt, clear.take(), &std::mem::take(&mut run));
-                            self.group_targets(r, enc);
-                            let mask_tex = self.group_rt.as_ref().unwrap()[1].tex.clone();
-                            if !pending[1].is_empty() || pending_clear[1] {
-                                let quads = std::mem::take(&mut pending[1]);
-                                let fresh = std::mem::replace(&mut pending_clear[1], false);
-                                self.draw_group_surface(r, enc, 1, fresh, &quads, cache_groups);
-                            }
-                            for mut q in std::mem::take(&mut pending[0]) {
-                                q.masked = true;
-                                q.rule = Some(knife_render::RuleMask::new(mask_tex.clone(), 0.0));
-                                run.push(q);
-                            }
-                            pending_clear[0] = false;
-                            mask_clean = false;
-                            continue;
-                        }
-                    }
+                    // Preserve surface composition: the retired flatten/mask-as-texture
+                    // experiments lost backgrounds and masked effects on hardware.
                     // Group producers can precede these stage writes only when neither
                     // side samples the other's destination. Keep the old order on alias.
                     #[cfg(target_os = "vita")]
@@ -6761,21 +6843,8 @@ impl Game {
                     }
                     continue;
                 }
-                Draw::Pixel { quad, clear } => {
-                    if flatten_groups {
-                        // Draw the layer itself straight into the stage.
-                        run.push(quad);
-                        continue;
-                    }
-                    (0, quad, clear)
-                }
-                Draw::Mask { quad, clear } => {
-                    if flatten_groups {
-                        // The mask only matters to the dropped composite.
-                        continue;
-                    }
-                    (1, quad, clear)
-                }
+                Draw::Pixel { quad, clear } => (0, quad, clear),
+                Draw::Mask { quad, clear } => (1, quad, clear),
             };
             let (k, q, fresh) = quad;
             #[cfg(target_os = "vita")]
@@ -6827,8 +6896,11 @@ impl Game {
         self.group_cache.draw(r, enc, pair, kind, fresh, quads, cache_groups);
     }
 
-    fn group_targets(&mut self, r: &mut Renderer, enc: &mut CommandEncoder) -> &[RenderTarget; 2] {
+    fn group_targets(&mut self, _r: &mut Renderer, _enc: &mut CommandEncoder) -> &[RenderTarget; 2] {
+        // Vita allocates fallibly at render_stage entry, before any group draw.
+        #[cfg(not(target_os = "vita"))]
         if self.group_rt.is_none() {
+            let (r, enc) = (_r, _enc);
             let t = ["group pixel", "group mask"].map(|n| r.create_scene_target(CANVAS_W, CANVAS_H, n));
             for rt in &t {
                 r.draw(enc, rt, Some([0.0; 4]), &[]);
@@ -6923,6 +6995,18 @@ impl Game {
 
     pub fn render(&mut self, r: &mut Renderer, overlay: &mut dyn FnMut(&mut Self, &Renderer, &mut Vec<Quad>)) {
         #[cfg(target_os = "vita")]
+        let previous = (
+            RenderTarget { tex: self.stage_rt.tex.clone() },
+            RenderTarget { tex: self.canvas.tex.clone() },
+            self.scene_is_stage, self.snapshot,
+            self.old_rt.as_ref().filter(|_| self.snapshot || self.trans.is_some())
+                .map(|rt| RenderTarget { tex: rt.tex.clone() }),
+            self.freeze.as_ref().map(|freeze| freeze.capture),
+            self.noise_rt.as_ref().map(|rt| RenderTarget { tex: rt.tex.clone() }),
+        );
+        #[cfg(target_os = "vita")]
+        let mut prepared_previews = Vec::new();
+        #[cfg(target_os = "vita")]
         self.text_cache.begin_frame();
         #[cfg(target_os = "vita")]
         self.ui_pass_cache.begin_frame();
@@ -6943,313 +7027,487 @@ impl Game {
             self.menu_quarter = None;
             self.menu_captured = false;
         }
-        #[cfg(target_os = "vita")]
-        {
-            // Captures/history are required and may arrive after several quiet
-            // frames. Give them priority before their first native allocation.
-            let missing = usize::from(self.snapshot && self.old_rt.is_none())
-                + usize::from(self.noise_rt.is_none() && self.stage.noise_pass().is_some())
-                + if self.ghost.active() { usize::from(self.ghost_rt.is_none()) * 2
-                    + usize::from(self.blur_rt.is_none()) } else { 0 };
-            let bytes = r.vita_target_allocation_bytes(&self.stage_rt).unwrap_or(3 * 1024 * 1024);
-            if missing != 0 && r.vita_cache_headroom().unwrap_or(0)
-                < bytes * missing + knife_perf::memory_budget::GPU_CACHE_SPARE_BYTES
-            { self.vita_release_optional_render_targets(r); }
-        }
-        let mut enc = r.encoder();
-        self.render_previews(r, &mut enc);
-        #[cfg(target_os = "vita")]
-        let resources_waiting = self.resource_waiting();
-        #[cfg(not(target_os = "vita"))]
-        let resources_waiting = false;
-        if self.snapshot && !resources_waiting {
+        let result = (|| -> anyhow::Result<()> {
             #[cfg(target_os = "vita")]
-            let old = self.old_rt.get_or_insert_with(|| r.create_scene_target(CANVAS_W, CANVAS_H, "old frame"));
+            if self.snapshot && self.old_rt.is_none() && !self.resource_waiting() {
+                let logical = [CANVAS_W, CANVAS_H];
+                let physical = self.stage_rt.tex.physical_size();
+                let excluded = [self.stage_rt.tex.render_identity().0, self.scene_rt.tex.render_identity().0,
+                    self.canvas.tex.render_identity().0];
+                self.old_rt = self.stage_ring.take_for_capture(logical, physical, &excluded, 1)
+                    .or_else(|| self.canvas_ring.take_for_capture(logical, physical, &excluded, 2));
+                producer_reuse::ring_gauge(&self.stage_ring, &self.canvas_ring);
+            }
+            #[cfg(target_os = "vita")]
+            {
+                // Captures/history are required and may arrive after several quiet
+                // frames. Give them priority before their first native allocation.
+                let missing = usize::from(self.snapshot && self.old_rt.is_none())
+                    + usize::from(self.noise_rt.is_none() && self.stage.noise_pass().is_some())
+                    + if self.ghost.active() { usize::from(self.ghost_rt.is_none()) * 2
+                        + usize::from(self.blur_rt.is_none()) } else { 0 };
+                let bytes = r.vita_target_allocation_bytes(&self.stage_rt).unwrap_or(3 * 1024 * 1024);
+                if missing != 0 && r.vita_cache_headroom().unwrap_or(0)
+                    < bytes * missing + knife_perf::memory_budget::GPU_CACHE_SPARE_BYTES
+                { self.vita_release_optional_render_targets(r); }
+            }
+            let mut enc = r.encoder();
             #[cfg(not(target_os = "vita"))]
-            let old = &self.old_rt;
-            let previous = if self.scene_is_stage { &self.stage_rt } else { &self.scene_rt };
-            r.copy_target(&mut enc, previous, old);
-            self.snapshot = false;
-        }
-        // RT40 is inherited history, not a rotating/discardable output. Witch
-        // jp_35FC0 publishes one noise event per native 9/6/3-frame tick. Do not
-        // alpha-accumulate that same event again on render-only/paused frames.
-        if !resources_waiting {
-            if let Some(q) = self.stage.noise_pass() {
-                let fresh = self.noise_rt.is_none();
-                let rt = self.noise_rt.get_or_insert_with(|| r.create_scene_target(CANVAS_W, CANVAS_H, "noise rt40"));
+            self.render_previews(r, &mut enc);
+            #[cfg(target_os = "vita")]
+            let resources_waiting = self.resource_waiting();
+            #[cfg(not(target_os = "vita"))]
+            let resources_waiting = false;
+            if self.snapshot && !resources_waiting {
                 #[cfg(target_os = "vita")]
-                let event = self.stage.noise_event_key().map(|(n, tick)| {
-                    let mut key = vec![n as u64, tick as u64]; key.extend(q.render_key()); key
-                });
-                #[cfg(target_os = "vita")]
-                let held = knife_perf::optimizations::enabled(knife_perf::optimizations::PRODUCER_REUSE)
-                    && !fresh && event.as_ref().is_some_and(|key| self.noise_event.as_ref()
-                        .is_some_and(|(previous, version)| previous == key && *version == rt.tex.render_identity()));
-                #[cfg(not(target_os = "vita"))]
-                let held = false;
-                if !held {
-                    if fresh {
-                        let full = Quad::rect(q.tex.clone(), [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0; 4]);
-                        r.draw(&mut enc, rt, Some([0.0, 0.0, 0.0, 1.0]), &[full]);
-                    }
-                    r.draw(&mut enc, rt, None, &[q]);
-                    #[cfg(target_os = "vita")]
-                    { self.noise_event = event.map(|key| (key, rt.tex.render_identity())); }
+                if self.old_rt.is_none() {
+                    self.old_rt = Some(self.vita_scene_target(r, CANVAS_W, CANVAS_H, "old frame")?);
                 }
-                self.stage.noise_rt = Some(rt.tex.clone());
-            }
-        }
-        if !resources_waiting { self.render_choice_glow(r, &mut enc); }
-        // Vita may overwrite scene with group scratch here. Preserve the
-        // capture above -> all group readers -> stage-to-scene copy order.
-        #[cfg(target_os = "vita")]
-        if resources_waiting {
-            // A pending STCH has not committed its layer. Present the previous
-            // complete stage rather than intermediate PGST/STCP dispatch state.
-            knife_perf::add(knife_perf::Metric::StageReuse, 0, 0);
-        } else { self.render_stage(r, &mut enc); }
-        #[cfg(not(target_os = "vita"))]
-        self.render_stage(r, &mut enc);
-        // Target 0 draws in bucket order (sprite +16, sub_D2378), each bucket in queue order: bucket 1 takes the
-        // stage (sub_3BBA0, task 20), the FADE(40) effect (sub_2FC50, task 60) and the text pass's FCLN effect
-        // (task 80: sub_391A0 queues it before its first sub_B04E0(9)); a FADS's capture sprite (sub_A46F0, task
-        // 50) is bucket 9, so it lies over all three, and what it shows is target 0 as it was, effects included
-        // (035 ARC02_1's crossfade under FADE(40, -250): Switch region means 0.31 from this order, 1.38 with the
-        // effect over the mixed frame, whose overlay of the frame with itself darkened the middle of the fade)
-        let focus_quads = if !resources_waiting && self.focus.active() && self.var("F963") != 1 {
-            if self.focus_tex.is_none() {
-                self.focus_tex = self.assets.ui_textures(r, "EFFECT_PARTS").ok().and_then(|t| {
-                    let find = |n: &str| t.iter().find(|(name, _)| name == n).map(|(_, t)| t.clone());
-                    Some([find("FallNote0")?, find("FallNote1")?, find("FallNote2")?, find("FocusLine")?])
-                });
-            }
-            self.focus_tex.as_ref().map_or_else(Vec::new, |tex| self.focus.quads(tex))
-        } else { Vec::new() };
-        // No scene writer: its copy would only be sampled once by the canvas blit.
-        // Keep stage read-only and remember its identity for a later FADS capture.
-        let direct_stage = if resources_waiting { self.scene_is_stage } else {
-            cfg!(target_os = "vita")
-                && knife_perf::optimizations::enabled(knife_perf::optimizations::DIRECT_STAGE)
-                && !self.ghost.active() && !(self.focus.active() && self.var("F963") != 1)
-        };
-        self.scene_is_stage = direct_stage;
-        let ghost_trans = self.trans.as_ref().map(|t| (t.t / t.dur).clamp(0.0, 1.0));
-        #[cfg(target_os = "vita")]
-        let scene_key = {
-            let (id, generation) = self.stage_rt.tex.render_identity();
-            let mut key = vec![knife_perf::optimizations::mask() as u64, id as u64, generation];
-            key.extend(self.ghost.render_key(ghost_trans));
-            for q in &focus_quads { let values = q.render_key(); key.push(values.len() as u64); key.extend(values); }
-            key
-        };
-        #[cfg(target_os = "vita")]
-        let scene_reused = resources_waiting || (!direct_stage && self.scene_producer.matches(&scene_key, &self.scene_rt));
-        #[cfg(not(target_os = "vita"))]
-        let scene_reused = false;
-        if scene_reused { knife_perf::add(knife_perf::Metric::SceneProducerReuse, 0, 1); }
-        if direct_stage {
-            knife_perf::add(knife_perf::Metric::DirectStage, 0, 0);
-        } else if !scene_reused {
-            r.copy_target(&mut enc, &self.stage_rt, &self.scene_rt);
-        }
-        // sub_3C490 draws the FADE(40) effect over the composed frame, before the text
-        if !scene_reused && self.ghost.active() {
-            let [src, out] = self.ghost_rt.get_or_insert_with(|| {
-                [r.create_scene_target(CANVAS_W, CANVAS_H, "ghost frame"), r.create_scene_target(CANVAS_W, CANVAS_H, "ghost channels")]
-            });
-            let trans = self.trans.as_ref().map(|t| (t.t / t.dur).clamp(0.0, 1.0));
-            #[cfg(target_os = "vita")]
-            let blur = self.blur_rt.get_or_insert_with(|| r.create_scene_target(CANVAS_W, CANVAS_H, "blur"));
-            #[cfg(not(target_os = "vita"))]
-            let blur = &self.blur_rt;
-            self.ghost.render(r, &mut enc, &self.scene_rt, [src, blur, out], trans);
-        }
-        if !scene_reused && !focus_quads.is_empty() {
-            r.draw(&mut enc, &self.scene_rt, None, &focus_quads);
-        }
-        #[cfg(target_os = "vita")]
-        if !direct_stage && !scene_reused {
-            let stage_input = Quad::rect(self.stage_rt.tex.clone(),
-                [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0; 4]);
-            let inputs: Vec<&Quad> = std::iter::once(&stage_input).chain(focus_quads.iter()).collect();
-            self.scene_producer.commit(scene_key, &inputs, &self.scene_rt);
-        }
-        #[cfg(target_os = "vita")]
-        {
-            if !resources_waiting { self.canvas_ring.rotate(r, &enc, &mut self.canvas, &[], 2); }
-            producer_reuse::ring_gauge(&self.stage_ring, &self.canvas_ring);
-        }
-        match &self.trans {
-            Some(t) => {
-                let p = if t.hold { 0.0 } else { (t.t / t.dur).clamp(0.0, 1.0) };
-                let rule = t.rule.clone();
                 #[cfg(target_os = "vita")]
-                let old = self.old_rt.as_ref().expect("FADS transition requires its captured old frame");
+                let old = self.old_rt.as_ref().unwrap();
                 #[cfg(not(target_os = "vita"))]
                 let old = &self.old_rt;
-                r.transition(&mut enc, &self.canvas, &old.tex,
-                    if direct_stage { &self.stage_rt.tex } else { &self.scene_rt.tex },
-                    rule.as_deref(), p, self.stage.rule_soft);
+                let previous = if self.scene_is_stage { &self.stage_rt } else { &self.scene_rt };
+                r.copy_target(&mut enc, previous, old);
+                self.snapshot = false;
             }
-            None => r.blit_target(&mut enc,
-                if direct_stage { &self.stage_rt } else { &self.scene_rt }, &self.canvas),
-        }
-        let witch = crate::assets::witch();
-        #[cfg(target_os = "vita")]
-        let text_finished = self.paused || !self.page.visible ||
-            (self.page.revealed as usize >= self.page.order &&
-                (self.page.waiting || matches!(self.wait, Wait::Click | Wait::Message { .. } | Wait::Voice | Wait::Time { .. })));
-        let mut ui = Vec::new();
-        if witch {
-            // WoH's sub_7FCA0 captures target 0 after the text pass: the window and text are blurred with the scene
-            // (Switch: the page's lines show through the system menu's backdrop, blurred)
-            if !self.movie_by_ui {
-                ui.extend(self.movie_quad());
+            // RT40 is inherited history, not a rotating/discardable output. Witch
+            // jp_35FC0 publishes one noise event per native 9/6/3-frame tick. Do not
+            // alpha-accumulate that same event again on render-only/paused frames.
+            if !resources_waiting {
+                if let Some(q) = self.stage.noise_pass() {
+                    let fresh = self.noise_rt.is_none();
+                    #[cfg(target_os = "vita")]
+                    if fresh { self.noise_rt = Some(self.vita_scene_target(r, CANVAS_W, CANVAS_H, "noise rt40")?); }
+                    #[cfg(target_os = "vita")]
+                    let rt = self.noise_rt.as_ref().unwrap();
+                    #[cfg(not(target_os = "vita"))]
+                    let rt = self.noise_rt.get_or_insert_with(|| r.create_scene_target(CANVAS_W, CANVAS_H, "noise rt40"));
+                    #[cfg(target_os = "vita")]
+                    let event = self.stage.noise_event_key().map(|(n, tick)| {
+                        let mut key = vec![n as u64, tick as u64]; key.extend(q.render_key()); key
+                    });
+                    #[cfg(target_os = "vita")]
+                    let held = knife_perf::optimizations::enabled(knife_perf::optimizations::PRODUCER_REUSE)
+                        && !fresh && event.as_ref().is_some_and(|key| self.noise_event.as_ref()
+                            .is_some_and(|(previous, version)| previous == key && *version == rt.tex.render_identity()));
+                    #[cfg(not(target_os = "vita"))]
+                    let held = false;
+                    if !held {
+                        if fresh {
+                            let full = Quad::rect(q.tex.clone(), [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0; 4]);
+                            r.draw(&mut enc, rt, Some([0.0, 0.0, 0.0, 1.0]), &[full]);
+                        }
+                        r.draw(&mut enc, rt, None, &[q]);
+                        #[cfg(target_os = "vita")]
+                        { self.noise_event = event.map(|key| (key, rt.tex.render_identity())); }
+                    }
+                    self.stage.noise_rt = Some(rt.tex.clone());
+                }
             }
-            ui.extend(self.story_movie.as_ref().and_then(|t| t.cover_quad(r)));
-            ui.extend(self.ui_quads(r));
+            if !resources_waiting { self.render_choice_glow(r, &mut enc); }
+            // Vita may overwrite scene with group scratch here. Preserve the
+            // capture above -> all group readers -> stage-to-scene copy order.
+            #[cfg(target_os = "vita")]
+            if resources_waiting {
+                // A pending STCH has not committed its layer. Present the previous
+                // complete stage rather than intermediate PGST/STCP dispatch state.
+                knife_perf::add(knife_perf::Metric::StageReuse, 0, 0);
+            } else { self.render_stage(r, &mut enc)?; }
+            #[cfg(not(target_os = "vita"))]
+            self.render_stage(r, &mut enc)?;
+            // Target 0 draws in bucket order (sprite +16, sub_D2378), each bucket in queue order: bucket 1 takes the
+            // stage (sub_3BBA0, task 20), the FADE(40) effect (sub_2FC50, task 60) and the text pass's FCLN effect
+            // (task 80: sub_391A0 queues it before its first sub_B04E0(9)); a FADS's capture sprite (sub_A46F0, task
+            // 50) is bucket 9, so it lies over all three, and what it shows is target 0 as it was, effects included
+            // (035 ARC02_1's crossfade under FADE(40, -250): Switch region means 0.31 from this order, 1.38 with the
+            // effect over the mixed frame, whose overlay of the frame with itself darkened the middle of the fade)
+            let focus_quads = if !resources_waiting && self.focus.active() && self.var("F963") != 1 {
+                if self.focus_tex.is_none() {
+                    self.focus_tex = self.assets.ui_textures(r, "EFFECT_PARTS").ok().and_then(|t| {
+                        let find = |n: &str| t.iter().find(|(name, _)| name == n).map(|(_, t)| t.clone());
+                        Some([find("FallNote0")?, find("FallNote1")?, find("FallNote2")?, find("FocusLine")?])
+                    });
+                }
+                self.focus_tex.as_ref().map_or_else(Vec::new, |tex| self.focus.quads(tex))
+            } else { Vec::new() };
+            // No scene writer: its copy would only be sampled once by the canvas blit.
+            // Keep stage read-only and remember its identity for a later FADS capture.
+            let direct_stage = if resources_waiting { self.scene_is_stage } else {
+                cfg!(target_os = "vita")
+                    && knife_perf::optimizations::enabled(knife_perf::optimizations::DIRECT_STAGE)
+                    && !self.ghost.active() && !(self.focus.active() && self.var("F963") != 1)
+            };
+            self.scene_is_stage = direct_stage;
+            let ghost_trans = self.trans.as_ref().map(|t| (t.t / t.dur).clamp(0.0, 1.0));
+            #[cfg(target_os = "vita")]
+            let scene_key = {
+                let (id, generation) = self.stage_rt.tex.render_identity();
+                let mut key = vec![knife_perf::optimizations::mask() as u64, id as u64, generation];
+                key.extend(self.ghost.render_key(ghost_trans));
+                for q in &focus_quads { let values = q.render_key(); key.push(values.len() as u64); key.extend(values); }
+                key
+            };
+            #[cfg(target_os = "vita")]
+            let scene_reused = resources_waiting || (!direct_stage && self.scene_producer.matches(&scene_key, &self.scene_rt));
+            #[cfg(not(target_os = "vita"))]
+            let scene_reused = false;
+            if scene_reused { knife_perf::add(knife_perf::Metric::SceneProducerReuse, 0, 1); }
+            if direct_stage {
+                knife_perf::add(knife_perf::Metric::DirectStage, 0, 0);
+            } else if !scene_reused {
+                r.copy_target(&mut enc, &self.stage_rt, &self.scene_rt);
+            }
+            // sub_3C490 draws the FADE(40) effect over the composed frame, before the text
+            if !scene_reused && self.ghost.active() {
+                #[cfg(target_os = "vita")]
+                {
+                    if self.ghost_rt.is_none() {
+                        self.ghost_rt = Some([
+                            self.vita_scene_target(r, CANVAS_W, CANVAS_H, "ghost frame")?,
+                            self.vita_scene_target(r, CANVAS_W, CANVAS_H, "ghost channels")?]);
+                    }
+                    if self.blur_rt.is_none() {
+                        self.blur_rt = Some(self.vita_scene_target(r, CANVAS_W, CANVAS_H, "blur")?);
+                    }
+                }
+                #[cfg(target_os = "vita")]
+                let [src, out] = self.ghost_rt.as_ref().unwrap();
+                #[cfg(not(target_os = "vita"))]
+                let [src, out] = self.ghost_rt.get_or_insert_with(|| {
+                    [r.create_scene_target(CANVAS_W, CANVAS_H, "ghost frame"), r.create_scene_target(CANVAS_W, CANVAS_H, "ghost channels")]
+                });
+                let trans = self.trans.as_ref().map(|t| (t.t / t.dur).clamp(0.0, 1.0));
+                #[cfg(target_os = "vita")]
+                let blur = self.blur_rt.as_ref().unwrap();
+                #[cfg(not(target_os = "vita"))]
+                let blur = &self.blur_rt;
+                self.ghost.render(r, &mut enc, &self.scene_rt, [src, blur, out], trans);
+            }
+            if !scene_reused && !focus_quads.is_empty() {
+                r.draw(&mut enc, &self.scene_rt, None, &focus_quads);
+            }
+            #[cfg(target_os = "vita")]
+            if !direct_stage && !scene_reused {
+                let stage_input = Quad::rect(self.stage_rt.tex.clone(),
+                    [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0; 4]);
+                let inputs: Vec<&Quad> = std::iter::once(&stage_input).chain(focus_quads.iter()).collect();
+                self.scene_producer.commit(scene_key, &inputs, &self.scene_rt);
+            }
+            #[cfg(target_os = "vita")]
+            {
+                if !resources_waiting { self.canvas_ring.rotate(r, &enc, &mut self.canvas, &[], 2); }
+                producer_reuse::ring_gauge(&self.stage_ring, &self.canvas_ring);
+            }
+            #[cfg(target_os = "vita")]
+            let capture_ready = self.old_rt.is_some();
+            #[cfg(not(target_os = "vita"))]
+            let capture_ready = true;
+            match &self.trans {
+                Some(t) if capture_ready => {
+                    let p = if t.hold { 0.0 } else { (t.t / t.dur).clamp(0.0, 1.0) };
+                    let rule = t.rule.clone();
+                    #[cfg(target_os = "vita")]
+                    let old = self.old_rt.as_ref().expect("FADS transition requires its captured old frame");
+                    #[cfg(not(target_os = "vita"))]
+                    let old = &self.old_rt;
+                    r.transition(&mut enc, &self.canvas, &old.tex,
+                        if direct_stage { &self.stage_rt.tex } else { &self.scene_rt.tex },
+                        rule.as_deref(), p, self.stage.rule_soft);
+                }
+                _ => r.blit_target(&mut enc,
+                    if direct_stage { &self.stage_rt } else { &self.scene_rt }, &self.canvas),
+            }
+            let witch = crate::assets::witch();
+            #[cfg(target_os = "vita")]
+            let text_finished = self.paused || !self.page.visible ||
+                (self.page.revealed as usize >= self.page.order &&
+                    (self.page.waiting || matches!(self.wait, Wait::Click | Wait::Message { .. } | Wait::Voice | Wait::Time { .. })));
+            let mut ui = Vec::new();
+            if witch {
+                // WoH's sub_7FCA0 captures target 0 after the text pass: the window and text are blurred with the scene
+                // (Switch: the page's lines show through the system menu's backdrop, blurred)
+                if !self.movie_by_ui {
+                    ui.extend(self.movie_quad());
+                }
+                ui.extend(self.story_movie.as_ref().and_then(|t| t.cover_quad(r)));
+                ui.extend(self.ui_quads(r));
+                if !ui.is_empty() {
+                    #[cfg(target_os = "vita")]
+                    self.text_cache.draw_ui(r, &mut enc, &self.canvas, &ui, text_finished);
+                    #[cfg(not(target_os = "vita"))]
+                    r.draw(&mut enc, &self.canvas, None, &ui);
+                    ui.clear();
+                }
+            }
+            if self.menu_blur.is_some() && !self.menu_captured && !witch {
+                // sub_A46F0 copies target 0 in the frame the blur starts, before the composites that frame queued:
+                // sub_391A0 draws the window and text into layers 29 / 30 and composites them later (sub_B06C0 ->
+                // sub_9FAD0's list), but sub_84E50 draws a choice's backdrop straight into target 0. So the capture is
+                // the scene with the choice backdrop and no window or text (Switch EN: the system menu over a page
+                // mean abs 1.41 without the window against 28.6 with it; over the first choice 1.44 with the
+                // backdrop alone, 6.43 with the window instead; the backlog's 0.75 black leaves 0.417 =
+                // 0.25 / (1 - 102/255) of the windowed page)
+                let a = if self.touch_hidden { 0.0 } else { self.page.alpha };
+                if let Some(q) = self.choice_backdrop(r, a) {
+                    r.draw(&mut enc, &self.canvas, None, &[q]);
+                }
+            }
+            match self.menu_blur {
+                Some(a) => {
+                    #[cfg(target_os = "vita")]
+                    {
+                        if !witch && self.menu_rt.is_none() {
+                            self.menu_rt = Some(self.vita_scene_target(r, CANVAS_W, CANVAS_H, "menu blur")?);
+                        }
+                        if !self.menu_captured {
+                            if witch && self.menu_quarter.is_none() {
+                                let (qw, qh) = (CANVAS_W / 4, CANVAS_H / 4);
+                                self.menu_quarter = Some([
+                                    self.vita_scene_target(r, qw, qh, "backbuffer defocus")?,
+                                    self.vita_scene_target(r, qw, qh, "defocus pass")?]);
+                            } else if !witch && self.assets.build == knife_core::exe::Build::Overseas && self.menu_half.is_none() {
+                                let (hw, hh) = (CANVAS_W / 2, CANVAS_H / 2);
+                                self.menu_half = Some([
+                                    self.vita_scene_target(r, hw, hh, "filter defocus")?,
+                                    self.vita_scene_target(r, hw, hh, "defocus pass")?]);
+                            } else if !witch && self.assets.build != knife_core::exe::Build::Overseas && self.blur_rt.is_none() {
+                                self.blur_rt = Some(self.vita_scene_target(r, CANVAS_W, CANVAS_H, "blur")?);
+                            }
+                        }
+                    }
+                    // Witch already captures and filters at quarter resolution.
+                    // Vita can sample that capture directly into the canvas, saving
+                    // a full-size persistent target and its upsample render pass.
+                    #[cfg(target_os = "vita")]
+                    let rt = self.menu_rt.as_ref().filter(|_| !witch);
+                    #[cfg(not(target_os = "vita"))]
+                    let rt = if cfg!(target_os = "vita") && witch {
+                        None
+                    } else {
+                        Some(&*self.menu_rt.get_or_insert_with(|| r.create_scene_target(CANVAS_W, CANVAS_H, "menu blur")))
+                    };
+                    if !self.menu_captured {
+                        if witch {
+                            // sub_7FDB0: the capture drawn at 0.25 into the Defocus buffer (jp_A5330(-2)), sub_78810(1.25)'s
+                            // meshes: 2 ceil(3.75) + 1 = 9 copies of the 480 x 270 image shifted by whole pixels, each at
+                            // its gaussian weight, added horizontally then vertically (sub_7C8D0), and the quarter drawn
+                            // back over the screen (jp_A5690, uv 0..0.25)
+                            let (qw, qh) = (CANVAS_W / 4, CANVAS_H / 4);
+                            #[cfg(target_os = "vita")]
+                            let [a, b] = self.menu_quarter.as_ref().unwrap();
+                            #[cfg(not(target_os = "vita"))]
+                            let [a, b] = self.menu_quarter.get_or_insert_with(|| {
+                                [r.create_scene_target(qw, qh, "backbuffer defocus"), r.create_scene_target(qw, qh, "defocus pass")]
+                            });
+                            let full = Quad::rect(self.canvas.tex.clone(), [0.0, 0.0, qw as f32, qh as f32], [1.0; 4]);
+                            r.draw(&mut enc, a, Some([0.0, 0.0, 0.0, 1.0]), &[full]);
+                            r.blur(&mut enc, &a.tex, b, [1.0, 0.0], 1.25, BlurMode::FullAdd);
+                            r.blur(&mut enc, &b.tex, a, [0.0, 1.0], 1.25, BlurMode::FullAdd);
+                            if let Some(rt) = rt {
+                                let up = Quad::rect(a.tex.clone(), [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0; 4]);
+                                r.draw(&mut enc, rt, Some([0.0, 0.0, 0.0, 1.0]), &[up]);
+                            }
+                        } else if self.assets.build == knife_core::exe::Build::Overseas {
+                            let rt = rt.expect("Overseas menu blur requires its full-size capture");
+                            // sub_9EC50 (its sigma argument unused): the capture scaled to the half-size "filter
+                            // Defocus" buffer, then sub_9CCD0(1.25)'s meshes, 2 ceil(3.75) + 1 = 9 quads offset
+                            // sigma sqrt(2 pi) k / 1920 (/ 1080) in UV, each at its weight, horizontally and then
+                            // vertically (shader 55, through the backbuffer and copied back), then scaled up 2x
+                            let (hw, hh) = (CANVAS_W / 2, CANVAS_H / 2);
+                            #[cfg(target_os = "vita")]
+                            let [a, b] = self.menu_half.as_ref().unwrap();
+                            #[cfg(not(target_os = "vita"))]
+                            let [a, b] = self.menu_half.get_or_insert_with(|| {
+                                [r.create_scene_target(hw, hh, "filter defocus"), r.create_scene_target(hw, hh, "defocus pass")]
+                            });
+                            let full = Quad::rect(self.canvas.tex.clone(), [0.0, 0.0, hw as f32, hh as f32], [1.0; 4]);
+                            r.draw(&mut enc, a, Some([0.0, 0.0, 0.0, 1.0]), &[full]);
+                            let step = 1.25 * (2.0 * std::f32::consts::PI).sqrt() * hw as f32 / 1920.0;
+                            r.blur(&mut enc, &a.tex, b, [step, 0.0], 1.25, BlurMode::Uv);
+                            r.blur(&mut enc, &b.tex, a, [0.0, step], 1.25, BlurMode::Uv);
+                            let up = Quad::rect(a.tex.clone(), [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0; 4]);
+                            r.draw(&mut enc, rt, Some([0.0, 0.0, 0.0, 1.0]), &[up]);
+                        } else {
+                            let rt = rt.expect("menu blur requires its full-size capture");
+                            // sub_A0A90(0, 0, 2.25): sigma 2.25 taps spaced 1.75 px (of 1920), horizontally, vertically,
+                            // horizontally again and vertically again (targets +107, +214, +107, +321)
+                            let step = 1.75 * CANVAS_W as f32 / 1920.0;
+                            #[cfg(target_os = "vita")]
+                            let blur = self.blur_rt.as_ref().unwrap();
+                            #[cfg(not(target_os = "vita"))]
+                            let blur = &self.blur_rt;
+                            r.blur(&mut enc, &self.canvas.tex, blur, [step, 0.0], 2.25, BlurMode::FullAdd);
+                            r.blur(&mut enc, &blur.tex, rt, [0.0, step], 2.25, BlurMode::FullAdd);
+                            r.blur(&mut enc, &rt.tex, blur, [step, 0.0], 2.25, BlurMode::FullAdd);
+                            r.blur(&mut enc, &blur.tex, rt, [0.0, step], 2.25, BlurMode::FullAdd);
+                        }
+                        self.menu_captured = true;
+                    }
+                    // sub_A2680: shader 17 forcealpha, the fade as a colour byte ((unsigned)(a * 255))
+                    let tex = if let Some(rt) = rt {
+                        rt.tex.clone()
+                    } else {
+                        self.menu_quarter.as_ref().expect("Witch menu blur requires its quarter-size capture")[0].tex.clone()
+                    };
+                    let mut q = Quad::rect(tex, [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0, 1.0, 1.0, (a.min(1.0) * 255.0).floor() / 255.0]);
+                    q.shade = Shade::ForceAlpha;
+                    r.draw(&mut enc, &self.canvas, None, &[q]);
+                }
+                None => self.menu_captured = false,
+            }
+            if !witch {
+                if !self.movie_by_ui {
+                    ui.extend(self.movie_quad());
+                }
+                ui.extend(self.story_movie.as_ref().and_then(|t| t.cover_quad(r)));
+                ui.extend(self.ui_quads(r));
+            }
+            overlay(self, r, &mut ui);
+            for (rt, clear, quads) in std::mem::take(&mut self.ui_passes) {
+                #[cfg(target_os = "vita")]
+                self.ui_pass_cache.draw(r, &mut enc, &rt, clear, &quads)
+                    .expect("recording cached Vita UI producer");
+                #[cfg(not(target_os = "vita"))]
+                r.draw(&mut enc, &rt, clear, &quads);
+            }
             if !ui.is_empty() {
                 #[cfg(target_os = "vita")]
                 self.text_cache.draw_ui(r, &mut enc, &self.canvas, &ui, text_finished);
                 #[cfg(not(target_os = "vita"))]
                 r.draw(&mut enc, &self.canvas, None, &ui);
-                ui.clear();
             }
-        }
-        if self.menu_blur.is_some() && !self.menu_captured && !witch {
-            // sub_A46F0 copies target 0 in the frame the blur starts, before the composites that frame queued:
-            // sub_391A0 draws the window and text into layers 29 / 30 and composites them later (sub_B06C0 ->
-            // sub_9FAD0's list), but sub_84E50 draws a choice's backdrop straight into target 0. So the capture is
-            // the scene with the choice backdrop and no window or text (Switch EN: the system menu over a page
-            // mean abs 1.41 without the window against 28.6 with it; over the first choice 1.44 with the
-            // backdrop alone, 6.43 with the window instead; the backlog's 0.75 black leaves 0.417 =
-            // 0.25 / (1 - 102/255) of the windowed page)
-            let a = if self.touch_hidden { 0.0 } else { self.page.alpha };
-            if let Some(q) = self.choice_backdrop(r, a) {
-                r.draw(&mut enc, &self.canvas, None, &[q]);
+            #[cfg(target_os = "vita")]
+            if self.freeze.is_some() && self.freeze_rt.is_none() {
+                self.freeze_rt = Some(r.try_create_composite_target_reclaim(CANVAS_W, CANVAS_H,
+                    "screen capture", || self.vita_trim_target_caches())?);
             }
-        }
-        match self.menu_blur {
-            Some(a) => {
-                // Witch already captures and filters at quarter resolution.
-                // Vita can sample that capture directly into the canvas, saving
-                // a full-size persistent target and its upsample render pass.
-                let rt = if cfg!(target_os = "vita") && witch {
-                    None
+            if let Some(f) = &mut self.freeze {
+                #[cfg(target_os = "vita")]
+                let rt = self.freeze_rt.as_ref().unwrap();
+                #[cfg(not(target_os = "vita"))]
+                let rt = self.freeze_rt.get_or_insert_with(|| r.create_composite_target(CANVAS_W, CANVAS_H, "screen capture"));
+                if f.capture {
+                    // sub_A2550 takes the frame being finished
+                    r.copy_target(&mut enc, &self.canvas, rt);
+                    f.capture = false;
                 } else {
-                    Some(&*self.menu_rt.get_or_insert_with(|| r.create_scene_target(CANVAS_W, CANVAS_H, "menu blur")))
-                };
-                if !self.menu_captured {
-                    if witch {
-                        // sub_7FDB0: the capture drawn at 0.25 into the Defocus buffer (jp_A5330(-2)), sub_78810(1.25)'s
-                        // meshes: 2 ceil(3.75) + 1 = 9 copies of the 480 x 270 image shifted by whole pixels, each at
-                        // its gaussian weight, added horizontally then vertically (sub_7C8D0), and the quarter drawn
-                        // back over the screen (jp_A5690, uv 0..0.25)
-                        let (qw, qh) = (CANVAS_W / 4, CANVAS_H / 4);
-                        let [a, b] = self.menu_quarter.get_or_insert_with(|| {
-                            [r.create_scene_target(qw, qh, "backbuffer defocus"), r.create_scene_target(qw, qh, "defocus pass")]
-                        });
-                        let full = Quad::rect(self.canvas.tex.clone(), [0.0, 0.0, qw as f32, qh as f32], [1.0; 4]);
-                        r.draw(&mut enc, a, Some([0.0, 0.0, 0.0, 1.0]), &[full]);
-                        r.blur(&mut enc, &a.tex, b, [1.0, 0.0], 1.25, BlurMode::FullAdd);
-                        r.blur(&mut enc, &b.tex, a, [0.0, 1.0], 1.25, BlurMode::FullAdd);
-                        if let Some(rt) = rt {
-                            let up = Quad::rect(a.tex.clone(), [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0; 4]);
-                            r.draw(&mut enc, rt, Some([0.0, 0.0, 0.0, 1.0]), &[up]);
-                        }
-                    } else if self.assets.build == knife_core::exe::Build::Overseas {
-                        let rt = rt.expect("Overseas menu blur requires its full-size capture");
-                        // sub_9EC50 (its sigma argument unused): the capture scaled to the half-size "filter
-                        // Defocus" buffer, then sub_9CCD0(1.25)'s meshes, 2 ceil(3.75) + 1 = 9 quads offset
-                        // sigma sqrt(2 pi) k / 1920 (/ 1080) in UV, each at its weight, horizontally and then
-                        // vertically (shader 55, through the backbuffer and copied back), then scaled up 2x
-                        let (hw, hh) = (CANVAS_W / 2, CANVAS_H / 2);
-                        let [a, b] = self.menu_half.get_or_insert_with(|| {
-                            [r.create_scene_target(hw, hh, "filter defocus"), r.create_scene_target(hw, hh, "defocus pass")]
-                        });
-                        let full = Quad::rect(self.canvas.tex.clone(), [0.0, 0.0, hw as f32, hh as f32], [1.0; 4]);
-                        r.draw(&mut enc, a, Some([0.0, 0.0, 0.0, 1.0]), &[full]);
-                        let step = 1.25 * (2.0 * std::f32::consts::PI).sqrt() * hw as f32 / 1920.0;
-                        r.blur(&mut enc, &a.tex, b, [step, 0.0], 1.25, BlurMode::Uv);
-                        r.blur(&mut enc, &b.tex, a, [0.0, step], 1.25, BlurMode::Uv);
-                        let up = Quad::rect(a.tex.clone(), [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0; 4]);
-                        r.draw(&mut enc, rt, Some([0.0, 0.0, 0.0, 1.0]), &[up]);
-                    } else {
-                        let rt = rt.expect("menu blur requires its full-size capture");
-                        // sub_A0A90(0, 0, 2.25): sigma 2.25 taps spaced 1.75 px (of 1920), horizontally, vertically,
-                        // horizontally again and vertically again (targets +107, +214, +107, +321)
-                        let step = 1.75 * CANVAS_W as f32 / 1920.0;
-                        #[cfg(target_os = "vita")]
-                        let blur = self.blur_rt.get_or_insert_with(|| r.create_scene_target(CANVAS_W, CANVAS_H, "blur"));
-                        #[cfg(not(target_os = "vita"))]
-                        let blur = &self.blur_rt;
-                        r.blur(&mut enc, &self.canvas.tex, blur, [step, 0.0], 2.25, BlurMode::FullAdd);
-                        r.blur(&mut enc, &blur.tex, rt, [0.0, step], 2.25, BlurMode::FullAdd);
-                        r.blur(&mut enc, &rt.tex, blur, [step, 0.0], 2.25, BlurMode::FullAdd);
-                        r.blur(&mut enc, &blur.tex, rt, [0.0, step], 2.25, BlurMode::FullAdd);
-                    }
-                    self.menu_captured = true;
+                    let q = Quad::rect(rt.tex.clone(), [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0, 1.0, 1.0, f.alpha.clamp(0.0, 1.0)]);
+                    r.draw(&mut enc, &self.canvas, None, &[q]);
                 }
-                // sub_A2680: shader 17 forcealpha, the fade as a colour byte ((unsigned)(a * 255))
-                let tex = if let Some(rt) = rt {
-                    rt.tex.clone()
-                } else {
-                    self.menu_quarter.as_ref().expect("Witch menu blur requires its quarter-size capture")[0].tex.clone()
-                };
-                let mut q = Quad::rect(tex, [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0, 1.0, 1.0, (a.min(1.0) * 255.0).floor() / 255.0]);
-                q.shade = Shade::ForceAlpha;
-                r.draw(&mut enc, &self.canvas, None, &[q]);
             }
-            None => self.menu_captured = false,
-        }
-        if !witch {
-            if !self.movie_by_ui {
-                ui.extend(self.movie_quad());
-            }
-            ui.extend(self.story_movie.as_ref().and_then(|t| t.cover_quad(r)));
-            ui.extend(self.ui_quads(r));
-        }
-        overlay(self, r, &mut ui);
-        for (rt, clear, quads) in std::mem::take(&mut self.ui_passes) {
             #[cfg(target_os = "vita")]
-            self.ui_pass_cache.draw(r, &mut enc, &rt, clear, &quads)
-                .expect("recording cached Vita UI producer");
-            #[cfg(not(target_os = "vita"))]
-            r.draw(&mut enc, &rt, clear, &quads);
-        }
-        if !ui.is_empty() {
-            #[cfg(target_os = "vita")]
-            self.text_cache.draw_ui(r, &mut enc, &self.canvas, &ui, text_finished);
-            #[cfg(not(target_os = "vita"))]
-            r.draw(&mut enc, &self.canvas, None, &ui);
-        }
-        if let Some(f) = &mut self.freeze {
-            let rt = self.freeze_rt.get_or_insert_with(|| r.create_composite_target(CANVAS_W, CANVAS_H, "screen capture"));
-            if f.capture {
-                // sub_A2550 takes the frame being finished
-                r.copy_target(&mut enc, &self.canvas, rt);
-                f.capture = false;
-            } else {
-                let q = Quad::rect(rt.tex.clone(), [0.0, 0.0, CANVAS_W as f32, CANVAS_H as f32], [1.0, 1.0, 1.0, f.alpha.clamp(0.0, 1.0)]);
-                r.draw(&mut enc, &self.canvas, None, &[q]);
+            {
+                // Optional save thumbnails follow all required scene/history/UI
+                // captures; they may wait instead of competing for their storage.
+                prepared_previews = self.render_previews(r, &mut enc);
+                let canvas = RenderTarget { tex: self.canvas.tex.clone() };
+                r.try_present_with_recovery(enc, &canvas, |reserve, reason| {
+                    if reason == knife_render::FrameAdmissionReason::AllocationRetry {
+                        let released = self.vita_trim_pressure_caches();
+                        let result = reserve();
+                        self.resource_event("allocation_recovery", &format!(
+                            "frame upload optional_bytes={released} recovered={}", result.is_ok()));
+                        return result.map(|_| true);
+                    }
+                    match self.assets.admit_frame_upload(reserve) {
+                        Ok(()) => Ok(()),
+                        Err(error) => {
+                            if !knife_render::is_texture_memory_pressure(&error) { return Err(error); }
+                            self.vita_trim_pressure_caches();
+                            // The renderer pins all commands and performs the actual
+                            // retirement fence before observing recovered headroom.
+                            self.assets.admit_frame_upload(reserve)
+                        }
+                    }.map(|_| true)
+                })?;
             }
-        }
+            #[cfg(not(target_os = "vita"))]
+            r.present(enc, &self.canvas);
+            Ok(())
+        })();
         #[cfg(target_os = "vita")]
-        if let Err(error) = r.try_present_with_admission(enc, &self.canvas,
-            |reserve| self.assets.admit_frame_upload(reserve))
-        {
-            panic!("submitting Vita game frame: {error:#}\nscene={} pc={}\n{}",
-                self.scene_index, self.pc, self.dump_layers());
+        match result {
+            Ok(()) => {
+                self.recovery_checkpoint.presented(!self.resource_waiting()
+                    && !self.ended && self.can_save() && self.var("F025") == 0);
+                // Publish only successfully submitted outputs. A discarded encoder
+                // must never leave an uninitialized save preview in the menu.
+                for (slot, texture) in prepared_previews {
+                    self.preview_queue.retain(|(queued, ..)| *queued != slot);
+                    self.previews.insert(slot, texture);
+                }
+            }
+            Err(error) => {
+                drop(prepared_previews);
+                if error.downcast_ref::<knife_render::FramePreparationError>().is_none() {
+                    panic!("submitting Vita game frame: {error:#}\nscene={} pc={}\n{}",
+                        self.scene_index, self.pc, self.dump_layers());
+                }
+                // Preparation submitted no game commands: preserve previous
+                // complete targets and pause dispatch using the existing load
+                // failure UI. A later menu load resets the resource context.
+                (self.stage_rt, self.canvas, self.scene_is_stage, self.snapshot, self.old_rt) =
+                    (previous.0, previous.1, previous.2, previous.3, previous.4);
+                if let (Some(freeze), Some(capture)) = (&mut self.freeze, previous.5) {
+                    freeze.capture = capture;
+                }
+                self.noise_rt = previous.6;
+                self.stage.noise_rt = self.noise_rt.as_ref().map(|rt| rt.tex.clone());
+                self.ui_passes.clear();
+                self.vita_drop_optional_render_targets();
+                self.text_cache.invalidate(); self.ui_pass_cache.clear();
+                self.stage_producer = Default::default(); self.scene_producer = Default::default();
+                self.noise_event = None; self.menu_captured = false;
+                self.stage_dirty = true;
+                self.resource_command.get_or_insert((self.scene_index, self.pc));
+                if self.resource_error.is_none() { self.resource_event("failed", &format!("frame preparation: {error:#}")); }
+                self.resource_error = Some(format!("frame preparation: {error:#}"));
+                self.resource_pending = true;
+                let held = r.encoder();
+                if let Err(fatal) = r.try_present(held, &self.canvas) {
+                    panic!("presenting retained Vita frame: {fatal:#}");
+                }
+            }
         }
         #[cfg(not(target_os = "vita"))]
-        r.present(enc, &self.canvas);
+        result.expect("recording game frame");
     }
 
     // ---- save / load --------------------------------------------------------------
 
+    fn set_save_point(&mut self, data: crate::save::SaveData) {
+        let point = Arc::new(data);
+        #[cfg(target_os = "vita")]
+        self.recovery_checkpoint.stage(point.clone());
+        self.save_point = Some(point);
+    }
+
+    /// Handled synchronously outside rendering, before input can leave/reset the
+    /// failed scene. Never encode partially loaded live layers or create previews.
+    #[cfg(target_os = "vita")]
+    pub fn take_resource_checkpoint(&mut self) -> Option<Option<Arc<crate::save::SaveData>>> {
+        if self.resource_error.is_none() || !self.recovery_checkpoint.begin_fault() { return None; }
+        Some(self.recovery_checkpoint.point().cloned())
+    }
+
+    #[cfg(target_os = "vita")]
+    pub fn resource_checkpoint_result(&mut self, status: &str, detail: &str, notice: &'static str) {
+        self.recovery_checkpoint.notice = notice;
+        let mut quoted = String::new();
+        knife_perf::json_string(&mut quoted, detail);
+        // Critical persistence result: also emit when periodic profiling is off.
+        let _ = knife_platform_vita::audit::console(&format!(
+            "{{\"kind\":\"resource_checkpoint\",\"status\":\"{status}\",\"scene\":{},\"pc\":{},\"detail\":{quoted}}}\n",
+            self.scene_index, self.pc));
+    }
+
     /// Whether the game is at a point that can be saved (a message or a choice).
     pub fn can_save(&self) -> bool {
+        #[cfg(target_os = "vita")]
+        if self.resource_error.is_some() {
+            return self.recovery_checkpoint.point().is_some() && !self.ended;
+        }
         // a SELS / SELA question is not a resumable point (knife keeps no record kind for it)
         // (Witch on the Holy Night writes its snapshot at the WIK select and the TeaTime menu too: sub_65380's
         // quick save, sub_745E0's save and title buttons)
@@ -7264,7 +7522,12 @@ impl Game {
         if !self.can_save() {
             return None;
         }
-        self.save_point.as_ref().map(|s| crate::save::SaveData { timestamp: crate::save::now(), ..s.clone() })
+        #[cfg(target_os = "vita")]
+        if self.resource_error.is_some() {
+            return self.recovery_checkpoint.point().map(|s| crate::save::SaveData {
+                timestamp: crate::save::now(), ..s.as_ref().clone() });
+        }
+        self.save_point.as_ref().map(|s| crate::save::SaveData { timestamp: crate::save::now(), ..s.as_ref().clone() })
     }
 
     /// The committed layers as a save snapshot stores them (pending STCH layers are left out).
@@ -7865,14 +8128,14 @@ impl Game {
     /// Draw the queued previews: the layers as a stage on black into a `PREVIEW_TARGET` surface, then scaled to
     /// `PREVIEW_SIZE`.
     /// A preview waits until the worker threads have decoded the images it is missing.
-    fn render_previews(&mut self, r: &mut Renderer, enc: &mut CommandEncoder) {
+    fn render_previews(&mut self, r: &mut Renderer, enc: &mut CommandEncoder) -> Vec<(usize, TexRef)> {
         #[cfg(not(target_os = "vita"))]
         while let Ok(d) = self.preview_decoded.1.try_recv() {
             self.preview_decoding.remove(d.key());
             self.assets.finish_decoded(r, d);
         }
         if self.preview_queue.is_empty() {
-            return;
+            return Vec::new();
         }
         let mut ready = Vec::new();
         for (slot, mut layers, pic) in std::mem::take(&mut self.preview_queue) {
@@ -7912,12 +8175,27 @@ impl Game {
             }
         }
         if ready.is_empty() {
-            return;
+            return Vec::new();
         }
         // the "thumbnail surface" sub_89AD0 draws into (sub_A5C10)
         let (tw, th) = PREVIEW_TARGET;
+        #[cfg(target_os = "vita")]
+        if self.preview_rt.is_none() {
+            match r.try_create_scene_target(tw, th, "preview") {
+                Ok(target) => self.preview_rt = Some(target),
+                Err(_) => { self.preview_queue.extend(ready); return Vec::new(); }
+            }
+        }
+        #[cfg(target_os = "vita")]
+        let rt = self.preview_rt.as_ref().unwrap().tex.clone();
+        #[cfg(not(target_os = "vita"))]
         let rt = self.preview_rt.get_or_insert_with(|| r.create_scene_target(tw, th, "preview")).tex.clone();
+        let mut prepared = Vec::new();
         for (slot, layers, pic) in ready {
+            // Keep the request until this encoder is successfully submitted.
+            // Vita admits at most one ready preview per frame.
+            #[cfg(target_os = "vita")]
+            self.preview_queue.push((slot, layers.clone(), pic.clone()));
             let scale = tw as f32 / CANVAS_W as f32;
             let quads: Vec<Quad> = if let Some(p) = pic {
                 // the one layer sub_884F0 then sets up: the picture at 0, 0, zoom 2 / 3, white, no parent, its
@@ -7940,10 +8218,19 @@ impl Game {
             r.draw(enc, &full, Some([0.0, 0.0, 0.0, 1.0]), &quads);
             // sub_4F240 draws the target bilinearly into the 248x140 slot picture (82.7 x 57.9 of 640x448)
             let (pw, ph) = PREVIEW_SIZE;
+            #[cfg(target_os = "vita")]
+            let out = match r.try_create_target(pw, ph, "preview") {
+                Ok(target) => target, Err(_) => continue,
+            };
+            #[cfg(not(target_os = "vita"))]
             let out = r.create_target(pw, ph, "preview");
             r.draw(enc, &out, Some([0.0, 0.0, 0.0, 1.0]), &[Quad::rect(rt.clone(), [0.0, 0.0, pw as f32, ph as f32], [1.0; 4])]);
+            #[cfg(target_os = "vita")]
+            prepared.push((slot, out.tex));
+            #[cfg(not(target_os = "vita"))]
             self.previews.insert(slot, out.tex);
         }
+        prepared
     }
 
     /// The record's stage as sub_884F0 keeps it, in canvas units.
@@ -7976,7 +8263,9 @@ impl Game {
     /// point again, with itself as the previous entry) and drops it from the scene ring. The message count
     /// is 0 afterwards.
     pub fn restore(&mut self, r: &Renderer, d: &crate::save::SaveData) {
-        self.save_point = Some(d.clone());
+        #[cfg(target_os = "vita")]
+        { self.recovery_checkpoint = Default::default(); }
+        self.set_save_point(d.clone());
         self.menu_lock = true;
         self.history.clear();
         self.backlog_pages.clear();
@@ -8200,6 +8489,8 @@ impl Game {
     }
 
     pub fn reset(&mut self) {
+        #[cfg(target_os = "vita")]
+        { self.recovery_checkpoint = Default::default(); }
         #[cfg(target_os = "vita")]
         self.reset_resource_command();
         self.menu_lock = true;
@@ -8570,11 +8861,59 @@ fn message_end(text: &str) -> (String, bool) {
 
 #[cfg(target_os = "vita")]
 impl Game {
+    pub(crate) fn vita_scene_target(&mut self, renderer: &Renderer, width: u32, height: u32,
+        label: &str) -> anyhow::Result<RenderTarget>
+    {
+        renderer.try_create_scene_target_reclaim(width, height, label, || self.vita_trim_target_caches())
+    }
+
+    /// One pressure-only release shared by required captures and frame admission.
+    /// Active command readers retain their own owners until recording is dropped
+    /// or the native fence completes; returned bytes are a release request.
+    fn vita_trim_target_caches(&mut self) -> usize {
+        let before = self.text_cache.bytes();
+        self.text_cache.trim(0);
+        self.vita_drop_optional_render_targets() + before.saturating_sub(self.text_cache.bytes())
+    }
+
+    /// Drop cache references, not live scene/history state. A command may still
+    /// pin these owners; only the native retirement fence can reclaim storage.
+    fn vita_trim_pressure_caches(&mut self) -> usize {
+        let mut released = self.vita_trim_target_caches();
+        self.ui_pass_cache.clear();
+        self.assets.trim_images(0);
+        self.previews.clear(); // metadata/queue remain available to regenerate
+        self.preview_rt = None;
+        released += self.font.trim_pressure_cache();
+        if let Some(font) = self.font_bubble.as_mut() {
+            released += font.trim_pressure_cache();
+        }
+        released
+    }
+
+    /// One owner-thread pressure boundary for STCH, motion/rebake and frame
+    /// upload. Never drop live stage layers, persistent group surfaces, history
+    /// required by the current effect, or GPU owners pinned by recorded commands.
+    fn vita_reclaim_resource_pressure(&mut self, renderer: &Renderer) {
+        let released = self.vita_trim_pressure_caches();
+        let retired = renderer.vita_reclaim_idle();
+        self.resource_event("pressure_reclaim", &format!(
+            "optional_target_bytes={released} retirement_ok={}", retired.is_ok()));
+    }
+
     /// Required resource jobs take precedence over optional render residency.
     /// Recorded GPU owners remain pinned until the native retirement fence.
     pub(crate) fn vita_release_optional_render_targets(&mut self, renderer: &Renderer) -> usize {
+        let released = self.vita_drop_optional_render_targets();
+        let _ = renderer.vita_reclaim_idle();
+        released
+    }
+
+    fn vita_drop_optional_render_targets(&mut self) -> usize {
         let mut released = self.stage_ring.release(1) + self.canvas_ring.release(2);
         released += self.group_cache.bytes() + self.stage_prefix.bytes();
+        // Command encoders own every current-frame reader independently.
+        self.group_cache.finish_retained();
         self.group_cache.clear();
         self.stage_prefix.clear();
         #[cfg(feature="tsukihime")]
@@ -8582,7 +8921,6 @@ impl Game {
             released+=self.text_cache.release_for_images();
         }
         producer_reuse::ring_gauge(&self.stage_ring, &self.canvas_ring);
-        let _ = renderer.vita_reclaim_idle();
         released
     }
 

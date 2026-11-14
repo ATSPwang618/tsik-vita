@@ -157,7 +157,10 @@ def read_at(stream, row):
 
 def members(raw):
     if raw[:4] == b'KIMG':
-        return [('', raw[:image_info(raw)['envelope_bytes']])]
+        end=image_info(raw)['envelope_bytes']
+        if raw[end:end+4]==b'KQHD':
+            raise ValueError('display-tier asset: use the tier-aware pipeline; refusing to discard its high tier')
+        return [('', raw[:end])]
     if raw[:4] != b'KATL':
         return []
     result, p = [], 12
