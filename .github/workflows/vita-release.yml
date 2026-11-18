@@ -77,17 +77,28 @@ jobs:
       - name: Collect release files
         run: |
           mkdir -p build-artifacts
-          cp release/knife-vita-tsukihime-540p.vpk build-artifacts/
+          cp release/knife-vita-tsukihime-540p.vpk build-artifacts/tsukihime-vita.vpk
           build_dir=.work/vita/game-release-tsukihime-540p
           cp "$build_dir/eboot.bin" "$build_dir/vita-game-release-tsukihime-540p-build.json" build-artifacts/
           cd build-artifacts
-          sha256sum knife-vita-tsukihime-540p.vpk eboot.bin vita-game-release-tsukihime-540p-build.json > SHA256SUMS
+          sha256sum tsukihime-vita.vpk eboot.bin vita-game-release-tsukihime-540p-build.json > SHA256SUMS
 
-      - name: Upload build artifacts
+      - name: Upload Vita package
         uses: actions/upload-artifact@v7
         with:
-          name: vita-build
-          path: build-artifacts/*
+          path: build-artifacts/tsukihime-vita.vpk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build metadata
+        uses: actions/upload-artifact@v7
+        with:
+          name: tsukihime-vita-build-metadata
+          path: |
+            build-artifacts/eboot.bin
+            build-artifacts/vita-game-release-tsukihime-540p-build.json
+            build-artifacts/SHA256SUMS
           if-no-files-found: error
           retention-days: 30
 
@@ -99,11 +110,22 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download build artifacts
+      - name: Download Vita package
         uses: actions/download-artifact@v8
         with:
-          name: vita-build
+          name: tsukihime-vita.vpk
           path: build-artifacts
+          skip-decompress: true
+
+      - name: Download build metadata
+        uses: actions/download-artifact@v8
+        with:
+          name: tsukihime-vita-build-metadata
+          path: build-artifacts
+
+      - name: Verify downloaded files
+        working-directory: build-artifacts
+        run: sha256sum -c SHA256SUMS
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
