@@ -78,10 +78,7 @@ jobs:
         run: |
           mkdir -p build-artifacts
           cp release/knife-vita-tsukihime-540p.vpk build-artifacts/tsukihime-vita.vpk
-          build_dir=.work/vita/game-release-tsukihime-540p
-          cp "$build_dir/eboot.bin" "$build_dir/vita-game-release-tsukihime-540p-build.json" build-artifacts/
-          cd build-artifacts
-          sha256sum tsukihime-vita.vpk eboot.bin vita-game-release-tsukihime-540p-build.json > SHA256SUMS
+          cp .work/vita/game-release-tsukihime-540p/eboot.bin build-artifacts/eboot.bin
 
       - name: Upload Vita package
         uses: actions/upload-artifact@v7
@@ -91,14 +88,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload build metadata
+      - name: Upload executable
         uses: actions/upload-artifact@v7
         with:
-          name: tsukihime-vita-build-metadata
-          path: |
-            build-artifacts/eboot.bin
-            build-artifacts/vita-game-release-tsukihime-540p-build.json
-            build-artifacts/SHA256SUMS
+          path: build-artifacts/eboot.bin
+          archive: false
           if-no-files-found: error
           retention-days: 30
 
@@ -117,19 +111,17 @@ jobs:
           path: build-artifacts
           skip-decompress: true
 
-      - name: Download build metadata
+      - name: Download executable
         uses: actions/download-artifact@v8
         with:
-          name: tsukihime-vita-build-metadata
+          name: eboot.bin
           path: build-artifacts
-
-      - name: Verify downloaded files
-        working-directory: build-artifacts
-        run: sha256sum -c SHA256SUMS
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: build-artifacts/*
+          files: |
+            build-artifacts/tsukihime-vita.vpk
+            build-artifacts/eboot.bin
