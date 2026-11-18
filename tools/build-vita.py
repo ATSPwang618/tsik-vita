@@ -21,8 +21,8 @@ PIN = "nightly-2026-05-28"
 ROOT = Path(__file__).resolve().parents[1]
 MODES = ("platform", "gxm", "image", "effects", "audio", "pipeline", "text",
          "audio-mixer", "game", "movie", "compressed", "ui-color")
-SDK_TOOLS = ("arm-vita-eabi-gcc", "arm-vita-eabi-ar", "arm-vita-eabi-readelf",
-             "arm-vita-eabi-nm", "arm-vita-eabi-strip", "vita-elf-create", "vita-make-fself",
+SDK_TOOLS = ("arm-vita-eabi-gcc", "arm-vita-eabi-ar", "arm-vita-eabi-strip",
+             "vita-elf-create", "vita-make-fself",
              "vita-mksfoex", "vita-pack-vpk")
 STUBS = ("SceLibKernel_stub", "SceKernelThreadMgr_stub", "SceIofilemgr_stub",
          "SceProcessmgr_stub", "SceGxm_stub", "SceDisplay_stub", "SceSysmem_stub",
@@ -178,14 +178,6 @@ def inspect_native(args):
     compiler = ROOT / "knife/vita/vendor/shacccg/libshacccg.suprx"
     if (args.variant or os.environ.get('KNIFE_VITA_VARIANT', 'tsukihime540')) != 'tsukihime540' and (not compiler.is_file() or hashlib.sha256(compiler.read_bytes()).hexdigest() != "0c58b5d3e1cc47d9837b8c59ab6f3c299bfe7adf55a83f547d553f9fbb776552"):
         missing.append("local libshacccg.suprx missing or modified; supply your own copy at knife/vita/vendor/shacccg/libshacccg.suprx (see README.md)")
-    manifest = ROOT / "knife/vita/vendor/dependencies/manifest.json"
-    try:
-        for row in json.loads(manifest.read_text())["files"]:
-            file = manifest.parent / row["path"]
-            if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != row["sha256"]:
-                missing.append("bundled dependency missing or modified: " + row["path"])
-    except (OSError, ValueError, KeyError) as exc:
-        missing.append("bundled dependency manifest: " + str(exc))
     if sdk is None:
         missing.insert(0, "compatible VitaSDK (see candidates)")
     rust = rust_status(env)

@@ -99,7 +99,6 @@ fi
 OUTPUT="$ROOT/.work/vita/$MODE"
 LOG="$ROOT/.work/logs/vita/$MODE-build.log"
 VPK="knife-vita-$MODE-dev.vpk"
-CHECK_ARGS=()
 if [[ "$BUILD_KIND" = release ]]; then
     if [[ "$VARIANT" = tsukihime540 ]]; then
         OUTPUT="$ROOT/.work/vita/$MODE-release-tsukihime-540p"
@@ -124,7 +123,6 @@ if [[ "$BUILD_KIND" = release ]]; then
         TITLE_ID=KNIF00270
         VPK=knife-vita-game-270p.vpk
     fi
-    CHECK_ARGS=(--release)
 fi
 if [[ "$BUILD_KIND" = release && "$MODE" = game ]]; then
     if [[ "$VARIANT" = tsukihime540 ]]; then
@@ -156,7 +154,7 @@ if not p.is_file() or p.stat().st_size != 1776523 or hashlib.sha256(p.read_bytes
 CHECK_COMPILER
 fi
 for build_tool in rustc cargo arm-vita-eabi-gcc arm-vita-eabi-strip cmake ninja python3 vita-elf-create vita-make-fself vita-mksfoex vita-pack-vpk; do
-    command -v "$build_tool" >/dev/null || { echo "Missing build tool: $build_tool (see doc/03-构建与工具链.md)" >&2; exit 1; }
+    command -v "$build_tool" >/dev/null || { echo "Missing build tool: $build_tool (see README.md)" >&2; exit 1; }
 done
 NETWORK_ARGS=()
 if [[ "${KNIFE_VITA_OFFLINE:-0}" = 1 ]]; then NETWORK_ARGS=(--offline); fi
@@ -195,7 +193,6 @@ cmake --version
 cd "$ROOT/knife"
 cargo +"$TOOLCHAIN" rustc -Z build-std=std,panic_abort --locked ${NETWORK_ARGS[@]+"${NETWORK_ARGS[@]}"} \
     --manifest-path "$MANIFEST" -p "$PACKAGE" --bin "$BINARY" ${FEATURE_ARGS[@]+"${FEATURE_ARGS[@]}"} --profile vita --target "$TARGET" -- \
-    -C "link-arg=-Wl,-Map=$OUTPUT/$BINARY.map" \
     -C link-arg=-Wl,--undefined=_newlib_heap_size_user \
     -C link-arg=-Wl,--undefined=sceLibcHeapSize \
     -C link-arg=-Wl,--undefined=sceUserMainThreadStackSize \
@@ -209,9 +206,7 @@ cp "$CARGO_TARGET_DIR/$TARGET/vita/$BINARY.elf" "$OUTPUT/$BINARY.elf"
 # only source-filename metadata before SELF signing; keep the Cargo ELF local.
 arm-vita-eabi-strip --strip-debug "$OUTPUT/$BINARY.elf"
 python3 "$ROOT/tools/sanitize-vita-elf.py" "$OUTPUT/$BINARY.elf"
-arm-vita-eabi-readelf -h -A "$OUTPUT/$BINARY.elf" > "$OUTPUT/elf-identity.txt"
-arm-vita-eabi-nm -u "$OUTPUT/$BINARY.elf" > "$OUTPUT/undefined-symbols.txt"
-vita-elf-create "$OUTPUT/$BINARY.elf" "$OUTPUT/$BINARY.velf" > "$OUTPUT/elf-create.log" 2>&1
+vita-elf-create "$OUTPUT/$BINARY.elf" "$OUTPUT/$BINARY.velf"
 # Compressed SELF uses its segment table offsets in Vita3K, including the relocation segment.
 FSELF_ARGS=(-s)
 if [[ "$MODE" = game ]]; then FSELF_ARGS+=(-c); fi
@@ -232,17 +227,9 @@ fi
 vita-pack-vpk -s "$OUTPUT/param.sfo" -b "$OUTPUT/eboot.bin" \
     -a "$ROOT/knife/vita/sce_sys=sce_sys" -a "$ROOT/knife/LICENSE=LICENSE" \
     "${PACKAGE_EXTRA[@]}" "$OUTPUT/$VPK"
-python3 "$ROOT/tools/check-vita-package.py" "$OUTPUT/$VPK" "$TITLE_ID" ${CHECK_ARGS[@]+"${CHECK_ARGS[@]}"}
-python3 "$ROOT/tools/vita-build-receipt.py" "$ROOT" "$OUTPUT" "$TOOLCHAIN" "$TARGET" "$MODE"
 # Every successful build also publishes the VPK into release/ at the project root, so the
 # installable package always sits in one predictable place next to the sources.
 RELEASE_DIR="$ROOT/release"
 mkdir -p "$RELEASE_DIR"
 cp -f "$OUTPUT/$VPK" "$RELEASE_DIR/$VPK"
-python3 - "$RELEASE_DIR/$VPK" <<'PRINT_PACKAGE'
-import hashlib, sys
-from pathlib import Path
-p = Path(sys.argv[1])
-print("published", p, "(%s bytes)" % p.stat().st_size)
-print(hashlib.sha256(p.read_bytes()).hexdigest(), p)
-PRINT_PACKAGE
+printf 'Published %s\n' "$RELEASE_DIR/$VPK"

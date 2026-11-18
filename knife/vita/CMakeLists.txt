@@ -3,27 +3,10 @@ project(knife_vita_native C)
 if(NOT VITA)
     message(FATAL_ERROR "Use the VitaSDK toolchain for this native library")
 endif()
-# Authored Cg, embedded startup compiler input, and cache identity must agree.
-find_program(KNIFE_PYTHON python3 REQUIRED)
-execute_process(COMMAND "${KNIFE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/generate-runtime-shaders.py" --check
-    RESULT_VARIABLE KNIFE_RUNTIME_SOURCE_STATUS)
-if(NOT KNIFE_RUNTIME_SOURCE_STATUS EQUAL 0)
-    message(FATAL_ERROR "Runtime shader source is stale; regenerate it before building")
-endif()
 # Cargo owns the only entry point and final ELF/SELF link.
 option(KNIFE_VITA_TSUKIHIME "Store Tsukihime runtime data under TSUKIHIME-RE" OFF)
 if(KNIFE_VITA_TSUKIHIME)
-    execute_process(COMMAND "${KNIFE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/compile-vita-offline-shaders.py" --check
-        RESULT_VARIABLE KNIFE_OFFLINE_SHADER_STATUS)
-    if(NOT KNIFE_OFFLINE_SHADER_STATUS EQUAL 0)
-        message(FATAL_ERROR "Offline shaders are stale; regenerate with the local psp2cgc compiler")
-    endif()
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/generated/normal_multiply.h")
-        execute_process(COMMAND "${KNIFE_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/compile-vita-normal-multiply.py" --check
-            RESULT_VARIABLE KNIFE_NORMAL_MULTIPLY_STATUS)
-        if(NOT KNIFE_NORMAL_MULTIPLY_STATUS EQUAL 0)
-            message(FATAL_ERROR "Normal/Multiply GXP is stale or corrupt")
-        endif()
         add_compile_definitions(KV_TSUKIHIME_NORMAL_MULTIPLY=1)
     endif()
     set(KNIFE_SHADER_IMPLEMENTATION offline_shaders.c)

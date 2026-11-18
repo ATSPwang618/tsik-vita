@@ -25,17 +25,9 @@ __pycache__/
 *.self
 *.velf
 eboot.bin
-# Generated logs belong in .work; current small records live in doc/evidence.
-# Older shared scripts still write these disposable report locations.
-/doc/*.json
-/doc/*.log
-/doc/logs/
 # Local IDE state and investigation output (not engine/build inputs)
 .idea/
 .DS_Store
 .pytest_cache/
-/tools/vita-shader-compiler/
 # Locally supplied proprietary shader compiler stays outside the source repository.
-# Downloaded utility archives are local setup files, not project source.
-/tools/hactool/*.zip
-/tools/nstool/*.zip
+/tools/vita-shader-compiler/

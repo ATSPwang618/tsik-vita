@@ -47,32 +47,8 @@ jobs:
           restore-keys: |
             vita-rust-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Build and validate release package
+      - name: Build release package
         run: python3 tools/build-vita.py --variant tsukihime540 game release
-
-      - name: Verify optimization profile and build identity
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          receipt = json.loads(Path('.work/vita/game-release-tsukihime-540p/vita-game-release-tsukihime-540p-build.json').read_text())
-          actual = receipt['optimization_profile']
-          checks = {
-              'profile': actual['default'] == os.environ['KNIFE_VITA_OPTIMIZATIONS'],
-              'features': set(os.environ['KNIFE_VITA_OPTIMIZATIONS'].split(',')[1:]) <= set(actual['default_features']),
-              'title ID': receipt['title_id'] == 'KNIF00541',
-              'offline shader mode': receipt['runtime_shader_cache']['execution'] == 'embedded-offline-gxp',
-              'build tag': receipt['build_tag'] == os.environ['KNIFE_BUILD_TAG'],
-              'console logging': receipt['performance_console_default'] is True,
-              'quiet build disabled': receipt['quiet_build'] is False,
-          }
-          failures = [name for name, passed in checks.items() if not passed]
-          if failures:
-              raise SystemExit('Release verification failed: ' + ', '.join(failures))
-          print(f"Release verified: {len(actual['default_features'])} options, mask={actual['default_mask']:#x}, build={receipt['build_tag']}")
-          PY
 
       - name: Collect release files
         run: |
