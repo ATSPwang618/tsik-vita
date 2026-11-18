@@ -1,0 +1,54 @@
+// Optional encoded-colour fast path for adjacent plain Normal and Multiply.
+struct FragmentInput {
+    float2 uv : TEXCOORD0;
+    float4 color : TEXCOORD1;
+};
+struct TransUniform { float4 params; float4 params2; };
+uniform TransUniform tu;
+uniform sampler2D tex0 : TEXUNIT0;
+#ifdef KNIFE_NORMAL_MULTIPLY_DUAL
+uniform sampler2D tex2 : TEXUNIT2;
+#endif
+
+unsigned char4 native_pack(float4 rgba) {
+    return unsigned char4(floor(saturate(rgba) * 255.0 + 0.5));
+}
+
+__nativecolor __regformat unsigned char4 fs_ps_normal_multiply(
+    FragmentInput input, __regformat unsigned char4 destination : FRAGCOLOR) : COLOR {
+    const float4 source = tex2D(tex0, input.uv);
+    const float coverage = source.a * input.color.a;
+    unsigned char4 intermediate = destination;
+    if (coverage > 0.0) {
+        const float4 old = float4(destination) / 255.0;
+        const float3 backdrop = old.rgb * old.a;
+        const float3 ink = source.rgb * input.color.rgb;
+        intermediate = native_pack(float4(backdrop + coverage * (ink - backdrop), 1.0));
+    }
+#ifdef KNIFE_NORMAL_MULTIPLY_DUAL
+    const float4 multiply = tex2D(tex2, input.uv);
+#else
+    if (coverage <= 0.0) return destination;
+    const float4 multiply = source;
+#endif
+    // Match the existing PlainSprite half-precision blend input and preserve
+    // the alpha already stored by Normal. The GXM probe selects the rounding.
+    const float alpha = multiply.a * tu.params2.a;
+    const float3 rgb = multiply.rgb * tu.params2.rgb * alpha;
+    const float4 blend = float4(half4(rgb, alpha));
+    const float3 base = float3(intermediate.rgb);
+#ifdef KNIFE_NORMAL_MULTIPLY_PACKED
+    const float4 factors = float4(native_pack(blend));
+    const float3 product = base * factors.rgb / 255.0;
+    const float3 keep = base * (255.0 - factors.a) / 255.0;
+#if KNIFE_NORMAL_MULTIPLY_PACKED == 1
+    const float3 result = floor(product + keep + 0.5);
+#else
+    const float3 result = floor(product + 0.5) + floor(keep + 0.5);
+#endif
+    return unsigned char4(float4(min(result, 255.0), float(intermediate.a)));
+#else
+    const float3 result = base / 255.0 * (blend.rgb + (1.0 - blend.a));
+    return native_pack(float4(result, float(intermediate.a) / 255.0));
+#endif
+}

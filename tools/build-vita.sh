@@ -142,6 +142,7 @@ fi
 export KNIFE_VITA_TITLE_ID="${KNIFE_VITA_TITLE_ID:-$TITLE_ID}"
 # Baked into the perf log header so a hardware log always names its package.
 export KNIFE_BUILD_TAG="${KNIFE_BUILD_TAG:-$VARIANT}"
+export KNIFE_VITA_OPTIMIZATIONS="${KNIFE_VITA_OPTIMIZATIONS:-hardware-test,viewport-reject,group-mask-reject,ps-normal-multiply,live-alpha-coverage,cold-cohort,save-bgm-focus,shader-cap-batch,transition-textures,group-mask-clip,coverage-materials,group-opaque-mask,stage-opaque-cover,group-opaque-overwrite,transparent-draw-reject,stage-alpha-region}"
 # Validate the locally supplied packaging input before compiling anything.
 if [[ "$MODE" = game && "$VARIANT" != tsukihime540 ]]; then
     export KNIFE_VITA_SHADER_COMPILER="$ROOT/knife/vita/vendor/shacccg/libshacccg.suprx"
@@ -211,7 +212,10 @@ python3 "$ROOT/tools/sanitize-vita-elf.py" "$OUTPUT/$BINARY.elf"
 arm-vita-eabi-readelf -h -A "$OUTPUT/$BINARY.elf" > "$OUTPUT/elf-identity.txt"
 arm-vita-eabi-nm -u "$OUTPUT/$BINARY.elf" > "$OUTPUT/undefined-symbols.txt"
 vita-elf-create "$OUTPUT/$BINARY.elf" "$OUTPUT/$BINARY.velf" > "$OUTPUT/elf-create.log" 2>&1
-vita-make-fself -s "$OUTPUT/$BINARY.velf" "$OUTPUT/eboot.bin"
+# Compressed SELF uses its segment table offsets in Vita3K, including the relocation segment.
+FSELF_ARGS=(-s)
+if [[ "$MODE" = game ]]; then FSELF_ARGS+=(-c); fi
+vita-make-fself "${FSELF_ARGS[@]}" "$OUTPUT/$BINARY.velf" "$OUTPUT/eboot.bin"
 vita-mksfoex -s TITLE_ID="$TITLE_ID" -s APP_VER=00.01 -d ATTRIBUTE2="${KNIFE_VITA_ATTRIBUTE2:-0}" \
     "$TITLE" "$OUTPUT/param.sfo"
 python3 - "$ROOT/knife/vita/vendor/shacccg-ext" "$OUTPUT/SceShaccCgExt-NOTICE.txt" <<'WRITE_NOTICE'

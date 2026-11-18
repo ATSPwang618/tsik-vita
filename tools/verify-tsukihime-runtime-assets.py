@@ -10,7 +10,6 @@ import ctypes
 import hashlib
 import importlib.util
 import json
-import mmap
 import struct
 from pathlib import Path
 import vita_image_metadata as metadata
@@ -59,13 +58,15 @@ def verify(assets, decoder, layouts_path=None):
         nam_path = assets/f'{archive}.nam'
         nam = nam_path.read_bytes() if nam_path.is_file() else None
         entries = 0
-        with (assets/f'{archive}.mrg').open('rb') as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+        count = manifest.get('story_archive_volumes', {}).get(archive, 1)
+        with metadata.ArchiveVolumes(lambda name: assets / name, archive, count) as source:
             for index, (sector, stored, _) in enumerate(struct.iter_unpack('<IHH', hed)):
                 if sector == 0xffffffff: break
                 entries += 1
                 if not stored: continue
-                if (sector+stored)*2048 > len(mm): raise ValueError('archive extent')
-                raw = repair.unpack(mm[sector*2048:(sector+stored)*2048])
+                if (sector + stored) * 2048 > source.size: raise ValueError('archive extent')
+                source.seek(sector * 2048)
+                raw = repair.unpack(source.read(stored * 2048))
                 entry = nam[index*32:(index+1)*32].split(b'\0')[0].split(b'\r')[0].decode() if nam else f'#{index}'
                 # KATL member names own their metadata; they are never language stacks.
                 if raw[:4] == b'KATL':

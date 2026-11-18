@@ -45,7 +45,22 @@ pub const PS_PLAIN_OP7: u64 = 1u64 << 39;
 pub const PS_CHAIN_OP7: u64 = 1u64 << 40;
 pub const PS_GROUP_MATERIAL: u64 = 1u64 << 42;
 pub const PS_MATERIAL_VARIANTS: u64 = 1u64 << 41;
-pub const SHADER_SPECIALIZATION: u64 = 1u64 << 43;
+pub const SHADER_SPECIALIZATION: u64 = 1u64 << 60;
+pub const VIEWPORT_REJECT: u64 = 1u64 << 43;
+pub const GROUP_MASK_REJECT: u64 = 1u64 << 46;
+pub const PS_NORMAL_MULTIPLY: u64 = 1u64 << 44;
+pub const LIVE_ALPHA_COVERAGE: u64 = 1u64 << 45;
+pub const COLD_COHORT: u64 = 1u64 << 47;
+pub const SAVE_BGM_FOCUS: u64 = 1u64 << 48;
+pub const SHADER_CAP_BATCH: u64 = 1u64 << 49;
+pub const TRANSITION_TEXTURES: u64 = 1u64 << 50;
+pub const GROUP_MASK_CLIP: u64 = 1u64 << 51;
+pub const COVERAGE_MATERIALS: u64 = 1u64 << 52;
+pub const GROUP_OPAQUE_MASK: u64 = 1u64 << 53;
+pub const STAGE_OPAQUE_COVER: u64 = 1u64 << 54;
+pub const GROUP_OPAQUE_OVERWRITE: u64 = 1u64 << 55;
+pub const TRANSPARENT_DRAW_REJECT: u64 = 1u64 << 58;
+pub const STAGE_ALPHA_REGION: u64 = 1u64 << 59;
 pub const FEATURES: &[(&str, u64)] = &[
     ("shared-atlas", SHARED_ATLAS), ("gxt-ready", GXT_READY),
     ("batch-arena", BATCH_ARENA), ("group-fused", GROUP_FUSED),
@@ -82,6 +97,21 @@ pub const FEATURES: &[(&str, u64)] = &[
     ("ps-chain-op7", PS_CHAIN_OP7),
     ("ps-group-material", PS_GROUP_MATERIAL),
     ("ps-material-variants", PS_MATERIAL_VARIANTS),
+    ("viewport-reject", VIEWPORT_REJECT),
+    ("group-mask-reject", GROUP_MASK_REJECT),
+    ("ps-normal-multiply", PS_NORMAL_MULTIPLY),
+    ("live-alpha-coverage", LIVE_ALPHA_COVERAGE),
+    ("cold-cohort", COLD_COHORT),
+    ("save-bgm-focus", SAVE_BGM_FOCUS),
+    ("shader-cap-batch", SHADER_CAP_BATCH),
+    ("transition-textures", TRANSITION_TEXTURES),
+    ("group-mask-clip", GROUP_MASK_CLIP),
+    ("coverage-materials", COVERAGE_MATERIALS),
+    ("group-opaque-mask", GROUP_OPAQUE_MASK),
+    ("stage-opaque-cover", STAGE_OPAQUE_COVER),
+    ("group-opaque-overwrite", GROUP_OPAQUE_OVERWRITE),
+    ("transparent-draw-reject", TRANSPARENT_DRAW_REJECT),
+    ("stage-alpha-region", STAGE_ALPHA_REGION),
 ];
 // Bits 0..28 are admitted by the existing renderer profile. Sparse coverage
 // and newer capacity experiments remain explicit opt-ins and are excluded from
@@ -99,10 +129,18 @@ pub const IMPLEMENTED: u64 = SHARED_ATLAS | GXT_READY | BATCH_ARENA | GROUP_FUSE
 /// Latest candidate profile for an explicitly requested hardware test build.
 /// `all` remains the admitted baseline; this preset does not imply GPU acceptance.
 pub const HARDWARE_TEST_PROFILE: &str = "hardware-test";
+const R6_SHIPPED_PROFILE: &str = "hardware-test,viewport-reject,group-mask-reject,ps-normal-multiply,live-alpha-coverage,cold-cohort,save-bgm-focus,shader-cap-batch";
+const R7_PROFILE_SUFFIX: &str = ",transition-textures,group-mask-clip,coverage-materials";
+const R8_PROFILE_SUFFIX: &str = ",group-opaque-mask,stage-opaque-cover";
+const R9_PROFILE_SUFFIX: &str = ",group-opaque-overwrite";
+const R10_PROFILE_SUFFIX: &str = ",transparent-draw-reject,stage-alpha-region";
 pub const HARDWARE_TEST: u64 = IMPLEMENTED | PS_ALL_OPERATIONS | GROUP_BOUNDS
     | HALF_COLOR | TILED_TARGETS | BLUR_WEIGHTS | RT_SCENES_2 | PS_PLAIN_OP7 | PS_CHAIN_OP7 | PS_MATERIAL_VARIANTS | PS_GROUP_MATERIAL;
 pub const KNOWN: u64 = IMPLEMENTED | SPARSE_COVERAGE | PS_PLAIN_MATERIAL | GROUP_BOUNDS
-    | HALF_COLOR | TILED_TARGETS | BLUR_WEIGHTS | RT_SCENES_2 | RT_SCENES_4 | PS_FULL_MATERIAL | PS_ALL_OPERATIONS | PS_PLAIN_OP7 | PS_CHAIN_OP7 | PS_MATERIAL_VARIANTS | PS_GROUP_MATERIAL;
+    | HALF_COLOR | TILED_TARGETS | BLUR_WEIGHTS | RT_SCENES_2 | RT_SCENES_4 | PS_FULL_MATERIAL | PS_ALL_OPERATIONS | PS_PLAIN_OP7 | PS_CHAIN_OP7 | PS_MATERIAL_VARIANTS | PS_GROUP_MATERIAL | VIEWPORT_REJECT | GROUP_MASK_REJECT
+    | PS_NORMAL_MULTIPLY | LIVE_ALPHA_COVERAGE | COLD_COHORT | SAVE_BGM_FOCUS | SHADER_CAP_BATCH
+    | TRANSITION_TEXTURES | GROUP_MASK_CLIP | COVERAGE_MATERIALS | GROUP_OPAQUE_MASK | STAGE_OPAQUE_COVER
+    | GROUP_OPAQUE_OVERWRITE | TRANSPARENT_DRAW_REJECT | STAGE_ALPHA_REGION;
 // Executable startup explicitly selects a profile before creating resources.
 static ACTIVE: AtomicU64 = AtomicU64::new(0);
 pub fn set(mask: u64) {
@@ -157,15 +195,30 @@ pub struct StartupProfile {
     pub legacy_expanded: bool,
 }
 
+fn shipped_profile_version(profile: &str) -> Option<u32> {
+    let mut rest = profile.trim().strip_prefix(R6_SHIPPED_PROFILE)?;
+    for (offset, suffix) in [R7_PROFILE_SUFFIX, R8_PROFILE_SUFFIX, R9_PROFILE_SUFFIX, R10_PROFILE_SUFFIX]
+        .into_iter().enumerate()
+    {
+        if rest.is_empty() { return Some(6 + offset as u32); }
+        rest = rest.strip_prefix(suffix)?;
+    }
+    rest.is_empty().then_some(10)
+}
+
 /// Resolve the compiled default and optional complete data-root override.
 /// Only the hardware test build expands the exact previous stock profiles;
 /// custom tokens (especially explicit removals) retain complete-override meaning.
 pub fn resolve_startup(compiled_profile: &str, file_profile: Option<&str>) -> Result<StartupProfile, String> {
-    let legacy_expanded = compiled_profile.trim() == HARDWARE_TEST_PROFILE
+    let compiled_profile = compiled_profile.trim();
+    let legacy_expanded = matches!(
+        (shipped_profile_version(compiled_profile), file_profile.and_then(shipped_profile_version)),
+        (Some(compiled), Some(file)) if file < compiled)
+        || (compiled_profile == HARDWARE_TEST_PROFILE
         && file_profile.is_some_and(|text| matches!(text.trim(),
-            "all" | "all ps-all-operations" | "all ps-full-material"));
+            "all" | "all ps-all-operations" | "all ps-full-material")));
     Ok(StartupProfile {
-        mask: parse(if legacy_expanded { HARDWARE_TEST_PROFILE }
+        mask: parse(if legacy_expanded { compiled_profile }
             else { file_profile.unwrap_or(compiled_profile) })?,
         legacy_expanded,
     })
@@ -174,13 +227,14 @@ pub fn resolve_startup(compiled_profile: &str, file_profile: Option<&str>) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn hardware_test_enables_latest_candidates_without_rollback_modes() {
         // Baseline bits 0..28,30 plus candidates 31..35,38. Sparse rollback,
         // capacity four and the superseded full-material path stay disabled.
-        assert_eq!(parse("hardware-test").unwrap(), 0xfcfdfffffff);
+        assert_eq!(parse("hardware-test").unwrap(), (0x7cf_dfff_ffff | SHADER_SPECIALIZATION));
         assert_eq!(parse("hardware-test -half-color -tiled-targets -rt-scenes-2").unwrap(),
-            0xfc4dfffffff);
+            (0x7c4_dfff_ffff | SHADER_SPECIALIZATION));
         assert!(parse("hardware-test rt-scenes-4").is_err());
         assert!(parse("hardware-test typo").is_err());
     }
@@ -189,23 +243,23 @@ mod tests {
     fn hardware_test_startup_expands_only_legacy_stock_files() {
         for stock in ["all", "all ps-all-operations", "all ps-full-material", "\r\nall ps-all-operations\r\n"] {
             let selected = resolve_startup("hardware-test", Some(stock)).unwrap();
-            assert_eq!(selected.mask, 0xfcfdfffffff, "stock profile {stock:?}");
+            assert_eq!(selected.mask, (0x7cf_dfff_ffff | SHADER_SPECIALIZATION), "stock profile {stock:?}");
             assert!(selected.legacy_expanded, "stock profile {stock:?}");
         }
         assert_eq!(resolve_startup("hardware-test", None).unwrap(),
-            StartupProfile { mask: 0xfcfdfffffff, legacy_expanded: false });
+            StartupProfile { mask: 0x7cf_dfff_ffff | SHADER_SPECIALIZATION, legacy_expanded: false });
     }
 
     #[test]
     fn startup_preserves_explicit_custom_profiles_and_disables() {
         for (custom, expected) in [
             ("baseline", 0),
-            ("all -half-color", 0x8005fffffff),
-            ("all ps-all-operations -tiled-targets", 0x8405fffffff),
-            ("all -ps-fetch ps-all-operations", 0x8405fffffef),
-            ("hardware-test -half-color -rt-scenes-2 rt-scenes-4", 0xfd6dfffffff),
-            ("all ps-full-material -ps-full-material", 0x8005fffffff),
-            ("all,ps-all-operations", 0x8405fffffff),
+            ("all -half-color", (0x5fff_ffff | SHADER_SPECIALIZATION)),
+            ("all ps-all-operations -tiled-targets", (0x40_5fff_ffff | SHADER_SPECIALIZATION)),
+            ("all -ps-fetch ps-all-operations", (0x40_5fff_ffef | SHADER_SPECIALIZATION)),
+            ("hardware-test -half-color -rt-scenes-2 rt-scenes-4", (0x7d6_dfff_ffff | SHADER_SPECIALIZATION)),
+            ("all ps-full-material -ps-full-material", (0x5fff_ffff | SHADER_SPECIALIZATION)),
+            ("all,ps-all-operations", (0x40_5fff_ffff | SHADER_SPECIALIZATION)),
         ] {
             assert_eq!(resolve_startup("hardware-test", Some(custom)).unwrap(),
                 StartupProfile { mask: expected, legacy_expanded: false }, "custom profile {custom:?}");
@@ -214,8 +268,19 @@ mod tests {
         // equivalent-but-custom compiled profiles and ordinary baseline builds.
         for compiled in ["all", "all ps-all-operations", "hardware-test -half-color"] {
             assert_eq!(resolve_startup(compiled, Some("all")).unwrap(),
-                StartupProfile { mask: 0x8005fffffff, legacy_expanded: false });
+                StartupProfile { mask: 0x5fff_ffff | SHADER_SPECIALIZATION, legacy_expanded: false });
         }
+    }
+
+    #[test]
+    fn r10_profile_upgrades_the_shipped_r9_profile_without_aliasing_local_bits() {
+        let r9 = format!("{R6_SHIPPED_PROFILE}{R7_PROFILE_SUFFIX}{R8_PROFILE_SUFFIX}{R9_PROFILE_SUFFIX}");
+        let r10 = format!("{r9}{R10_PROFILE_SUFFIX}");
+        let resolved = resolve_startup(&r10, Some(&r9)).unwrap();
+        assert!(resolved.legacy_expanded);
+        assert_eq!(resolved.mask,
+            parse(&r9).unwrap() | TRANSPARENT_DRAW_REJECT | STAGE_ALPHA_REGION);
+        assert_eq!(VIEWPORT_REJECT & SHADER_SPECIALIZATION, 0);
     }
 
     #[test]

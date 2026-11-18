@@ -3,6 +3,9 @@
 #include "runtime_shaders.h"
 #include "diagnostic_log.h"
 #include <psp2/kernel/clib.h>
+#ifdef KV_TSUKIHIME_NORMAL_MULTIPLY
+#include "shaders/generated/normal_multiply.h"
+#endif
 extern const SceGxmProgram *kv_gxm_offline_effect_program(uint32_t shader);
 
 int kv_runtime_shader_initialize(void) {
@@ -10,6 +13,9 @@ int kv_runtime_shader_initialize(void) {
     return 1;
 }
 const SceGxmProgram *kv_runtime_shader_program(uint32_t shader) {
+#ifdef KV_TSUKIHIME_NORMAL_MULTIPLY
+    if (shader >= 58 && shader <= 63) return knife_offline_normal_multiply(shader);
+#endif
     return kv_gxm_offline_effect_program(shader);
 }
 int kv_runtime_shader_available(uint32_t shader) { return kv_runtime_shader_program(shader) != NULL; }

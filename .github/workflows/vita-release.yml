@@ -1,0 +1,113 @@
+name: Vita Build
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Vita package
+    runs-on: ubuntu-latest
+    container:
+      image: vitasdk/vitasdk@sha256:6748dde0c6d455c398f028736afe41085cd3b951672ec73e167acb9b8d5d7813
+    env:
+      CARGO_HOME: ${{ github.workspace }}/.cargo-home
+      RUSTUP_HOME: ${{ github.workspace }}/.rustup
+      KNIFE_VITA_CACHE: ${{ github.workspace }}/.vita-cache
+      KNIFE_BUILD_TAG: ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+      KNIFE_VITA_QUIET: '0'
+      KNIFE_PERF_CONSOLE: '1'
+      KNIFE_VITA_OPTIMIZATIONS: hardware-test,viewport-reject,group-mask-reject,ps-normal-multiply,live-alpha-coverage,cold-cohort,save-bgm-focus,shader-cap-batch,transition-textures,group-mask-clip,coverage-materials,group-opaque-mask,stage-opaque-cover,group-opaque-overwrite,transparent-draw-reject,stage-alpha-region
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Install build prerequisites
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates cmake curl git ninja-build python3
+
+      - name: Cache Rust toolchain and crates
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cargo-home/registry
+            .cargo-home/git
+            .rustup/toolchains
+            .rustup/update-hashes
+          key: vita-rust-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('knife/Cargo.lock', 'tools/build-vita.py', 'tools/build-vita.sh') }}
+          restore-keys: |
+            vita-rust-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build and validate release package
+        run: python3 tools/build-vita.py --variant tsukihime540 game release
+
+      - name: Verify optimization profile and build identity
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          receipt = json.loads(Path('.work/vita/game-release-tsukihime-540p/vita-game-release-tsukihime-540p-build.json').read_text())
+          actual = receipt['optimization_profile']
+          checks = {
+              'profile': actual['default'] == os.environ['KNIFE_VITA_OPTIMIZATIONS'],
+              'features': set(os.environ['KNIFE_VITA_OPTIMIZATIONS'].split(',')[1:]) <= set(actual['default_features']),
+              'title ID': receipt['title_id'] == 'KNIF00541',
+              'offline shader mode': receipt['runtime_shader_cache']['execution'] == 'embedded-offline-gxp',
+              'build tag': receipt['build_tag'] == os.environ['KNIFE_BUILD_TAG'],
+              'console logging': receipt['performance_console_default'] is True,
+              'quiet build disabled': receipt['quiet_build'] is False,
+          }
+          failures = [name for name, passed in checks.items() if not passed]
+          if failures:
+              raise SystemExit('Release verification failed: ' + ', '.join(failures))
+          print(f"Release verified: {len(actual['default_features'])} options, mask={actual['default_mask']:#x}, build={receipt['build_tag']}")
+          PY
+
+      - name: Collect release files
+        run: |
+          mkdir -p build-artifacts
+          cp release/knife-vita-tsukihime-540p.vpk build-artifacts/
+          build_dir=.work/vita/game-release-tsukihime-540p
+          cp "$build_dir/eboot.bin" "$build_dir/vita-game-release-tsukihime-540p-build.json" build-artifacts/
+          cd build-artifacts
+          sha256sum knife-vita-tsukihime-540p.vpk eboot.bin vita-game-release-tsukihime-540p-build.json > SHA256SUMS
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: vita-build
+          path: build-artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    name: Publish tagged GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: vita-build
+          path: build-artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: build-artifacts/*

@@ -128,6 +128,12 @@ struct Finger {
 }
 
 impl WIn {
+    #[cfg(target_os = "vita")]
+    pub(super) fn cancel_touch(&mut self) {
+        self.finger = None;
+        self.released = false;
+    }
+
     pub fn pad(&mut self, b: Pad, pressed: bool, repeat: bool) {
         let bit = pad_bit(b);
         if !pressed {

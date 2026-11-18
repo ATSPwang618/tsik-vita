@@ -44,6 +44,15 @@ impl StreamResolver {
         let original = self.root.join(rel);
         let ogg_rel = Path::new(rel).with_extension("ogg");
         let ogg = self.root.join(&ogg_rel);
+        #[cfg(target_os = "vita")]
+        {
+            use knife_platform_vita::audio_banks::packed_path;
+            let packed_ogg = packed_path(&ogg);
+            if packed_ogg || (original != ogg && packed_path(&original)) {
+                knife_perf::add(Metric::StreamIndexHit, 0, 0);
+                return Some(if packed_ogg { ogg } else { original });
+            }
+        }
         if accelerated {
             if let Some(index) = &self.index {
                 let found = if ogg_rel.to_str().is_some_and(|p| index.contains(p)) { Some(ogg.clone()) }
