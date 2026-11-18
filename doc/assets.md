@@ -94,8 +94,8 @@ python3 -B tools/stabilize-tsukihime-assets.py --apply --report .work/stable-app
 素材实际变更后，生成 startup profile、atlas index、stream index，再构建配套 VPK。检查入口：
 
 ~~~sh
-python3 tools/generate_vita_asset_profile_tsukihime_540.py --check
-python3 tools/generate-vita-atlas-index.py dist/TSUKIHIME-RE/assets knife/knife/data/vita_atlas_index_tsukihime_540p.rs --archive w_allui --check
+python3 -m vita_asset_pipeline.asset_profile --assets dist/TSUKIHIME-RE/assets --output knife/knife-platform-vita/src/asset_profile_tsukihime_540p.rs --check
+python3 -m vita_asset_pipeline.atlas_index dist/TSUKIHIME-RE/assets knife/knife/data/vita_atlas_index_tsukihime_540p.rs --archive w_allui --check
 ~~~
 
 旧高清恢复工具 `restore_tsukihime_quality.py` 仍为现用工具提供公共图像 / 编码函数，保留源码；其完整恢复入口需要原 romfs、UI cache、kdu，不能直接覆盖稳定包。整个转换链尚未证明能用一条命令处理任意 NSP。见[工具索引](../tools/README.md)和[验证命令](validation.md)。

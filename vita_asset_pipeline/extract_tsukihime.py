@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract the user's own TSUKIHIME NSP into NCAs, update exefs and merged romfs.
 
-Run from the project root:  py -3 tools/hactool/extract_tsukihime.py [--nca-only] [--romfs-only]
+Run with python -m vita_asset_pipeline.extract_tsukihime INPUT --work-dir DIR.
 
 The NSP is a merged base+update PFS0. hactool handles the update BKTR through
 `--basenca=<base program NCA>` while extracting the update program's romfs, which
@@ -10,63 +10,27 @@ are only passed on the hactool command line; they are never copied or logged.
 """
 from __future__ import annotations
 
+import argparse
+from functools import partial
 import json
 import re
-import shutil
-import subprocess
-import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-WORK = ROOT / ".work" / "nsp"
-HACTOOL = ROOT / "tools" / "hactool" / "hactool.exe"
-KEYS = Path(r"C:\Users\26241\AppData\Roaming\Ryujinx\system\prod.keys")
-LOG = WORK / "logs"
+from .cli import default_keys
+from .dependencies import tool_path
+from .switch import hactool, write_json
 
-
-def run(args, log_name, timeout=None):
-    LOG.mkdir(parents=True, exist_ok=True)
-    started = time.monotonic()
-    with (LOG / log_name).open("w", encoding="utf-8", errors="replace") as log:
-        process = subprocess.Popen(
-            [str(HACTOOL), "-k", str(KEYS), "--disablekeywarns", *args],
-            cwd=str(WORK), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace",
-        )
-        lines = []
-        assert process.stdout is not None
-        for line in process.stdout:
-            log.write(line)
-            log.flush()
-            lines.append(line)
-            if len(lines) % 200 == 0:
-                print(line.rstrip(), flush=True)
-        code = process.wait(timeout=timeout)
-    elapsed = time.monotonic() - started
-    print(f"[{log_name}] exit={code} elapsed={elapsed:.1f}s", flush=True)
-    if code != 0:
-        raise SystemExit(f"hactool failed for {log_name}: exit {code}; see {LOG / log_name}")
-    return "".join(lines)
-
-
-def nsp_path():
-    candidates = sorted((WORK / "src").glob("*.nsp"))
-    if not candidates:
-        raise SystemExit("no NSP under .work/nsp/src (junction to switch原版游戏 missing?)")
-    return candidates[0]
-
-
-def extract_ncas():
-    nca_dir = WORK / "nca"
+def extract_ncas(nsp, work, run):
+    nca_dir = work / "nca"
     nca_dir.mkdir(parents=True, exist_ok=True)
     print("=== hactool: extracting PFS0 entries (NCAs) ===", flush=True)
-    run(["-t", "pfs0", "-x", "--outdir=nca", str(nsp_path())], "pfs0-extract.log")
+    run(["-t", "pfs0", "-x", "--outdir=nca", str(nsp)], "pfs0-extract.log")
 
 
-def nca_info():
+def nca_info(work, run):
     records = []
-    for path in sorted((WORK / "nca").glob("*")):
+    for path in sorted((work / "nca").glob("*")):
         if path.suffix not in (".nca", ".tik", ".cert"):
             continue
         if path.suffix != ".nca":
@@ -104,8 +68,8 @@ def choose_programs(records):
     return base, update
 
 
-def extract_exefs(program, name):
-    out = WORK / name
+def extract_exefs(program, name, work, run):
+    out = work / name
     if out.exists():
         print(f"{name} already exists; reusing (delete to refresh)", flush=True)
         return out
@@ -114,8 +78,8 @@ def extract_exefs(program, name):
     return out
 
 
-def extract_romfs(base, update):
-    romfs = WORK / "romfs"
+def extract_romfs(base, update, work, run):
+    romfs = work / "romfs"
     romfs.mkdir(parents=True, exist_ok=True)
     print(f"=== merged romfs: update program {update['file']} + base {base['file']} ===", flush=True)
     run(["-t", "nca", "--basenca=" + f"nca/{base['file']}",
@@ -133,8 +97,8 @@ def build_id(exefs_dir):
     return header[0x40:0x48].hex()
 
 
-def inventory(records, base, update):
-    romfs = WORK / "romfs"
+def inventory(nsp, work, records, base, update):
+    romfs = work / "romfs"
     files = [p for p in romfs.rglob("*") if p.is_file()]
     entries = []
     total = 0
@@ -144,46 +108,69 @@ def inventory(records, base, update):
         entries.append({"path": path.relative_to(romfs).as_posix(), "bytes": size})
     entries.sort(key=lambda e: e["bytes"], reverse=True)
     manifest = {
-        "nsp": str(nsp_path()),
-        "nsp_bytes": nsp_path().stat().st_size,
+        "nsp": str(nsp),
+        "nsp_bytes": nsp.stat().st_size,
         "ncas": records,
         "base_program": base,
         "update_program": update,
-        "exefs_build_id_base": build_id(WORK / "exefs-base"),
-        "exefs_build_id_update": build_id(WORK / "exefs-update"),
+        "exefs_build_id_base": build_id(work / "exefs-base"),
+        "exefs_build_id_update": build_id(work / "exefs-update"),
         "knife_overseas_build_id": "d10d239aade1d526",
         "romfs_files": len(files),
         "romfs_bytes": total,
         "romfs_top": entries[:80],
         "has_w_allpac_nam": (romfs / "w_allpac.nam").is_file(),
     }
-    (WORK / "inventory.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(work / "inventory.json", manifest)
     return manifest
 
 
+def logged_hactool(executable, keys, work, args, log_name):
+    started = time.monotonic()
+    result = hactool(executable, keys, work, Path("logs") / log_name, *args)
+    print(f"[{log_name}] elapsed={time.monotonic() - started:.1f}s", flush=True)
+    return result
+
+
 def main():
-    if not HACTOOL.is_file():
-        raise SystemExit(f"missing hactool: {HACTOOL}")
-    if not KEYS.is_file():
-        raise SystemExit(f"missing keys: {KEYS}")
-    nca_only = "--nca-only" in sys.argv
-    romfs_only = "--romfs-only" in sys.argv
-    if not romfs_only:
-        extract_ncas()
-    records = nca_info()
-    base, update = choose_programs(records)
-    print(f"base program   = {base['file']} ({base['bytes']:,} B)")
-    print(f"update program = {update['file']} ({update['bytes']:,} B)")
-    if not nca_only:
-        extract_exefs(base, "exefs-base")
-        extract_exefs(update, "exefs-update")
-        extract_romfs(base, update)
-    manifest = inventory(records, base, update)
-    print(json.dumps({k: manifest[k] for k in
-                      ("exefs_build_id_base", "exefs_build_id_update",
-                       "knife_overseas_build_id", "romfs_files", "romfs_bytes",
-                       "has_w_allpac_nam")}, indent=2), flush=True)
-    print("done", flush=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path, help="merged base and update NSP")
+    parser.add_argument("--work-dir", type=Path, required=True)
+    parser.add_argument("--keys", type=Path)
+    parser.add_argument("--hactool")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--nca-only", action="store_true")
+    modes.add_argument("--romfs-only", action="store_true")
+    args = parser.parse_args()
+    work = args.work_dir.resolve()
+    nsp = args.input
+    if nsp.suffix.lower() != ".nsp" or not nsp.is_file():
+        parser.error("input must be a local NSP file")
+
+    try:
+        keys = (args.keys or default_keys()).expanduser().resolve(strict=True)
+        executable = tool_path(args.hactool, "hactool")
+        (work / "logs").mkdir(parents=True, exist_ok=True)
+        run = partial(logged_hactool, executable, keys, work)
+        nsp = nsp.resolve()
+        if not args.romfs_only:
+            extract_ncas(nsp, work, run)
+        records = nca_info(work, run)
+        base, update = choose_programs(records)
+        print(f"base program   = {base['file']} ({base['bytes']:,} B)")
+        print(f"update program = {update['file']} ({update['bytes']:,} B)")
+        if not args.nca_only:
+            extract_exefs(base, "exefs-base", work, run)
+            extract_exefs(update, "exefs-update", work, run)
+            extract_romfs(base, update, work, run)
+        manifest = inventory(nsp, work, records, base, update)
+        print(json.dumps({key: manifest[key] for key in
+                          ("exefs_build_id_base", "exefs_build_id_update",
+                           "knife_overseas_build_id", "romfs_files", "romfs_bytes",
+                           "has_w_allpac_nam")}, indent=2), flush=True)
+        print("done", flush=True)
+    except (OSError, ValueError, RuntimeError) as error:
+        parser.exit(1, f"Extraction failed: {error}\n")
 
 
 if __name__ == "__main__":

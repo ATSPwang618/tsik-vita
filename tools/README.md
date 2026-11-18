@@ -13,7 +13,7 @@
 | 完整离线 shader | `compile-vita-offline-shaders.py`；`--check` 无需编译器，重编使用自备 psp2cgc |
 | PS / 材质源变体 | `generate-ps-operation-shaders.py`、`generate-material-variants.py`，先更新 Cg 再统一离线编译 |
 | 共享 runtime shader 源码生成 | `generate-runtime-shaders.py`，保留非月姬 variant 的构建需求 |
-| 启动 / atlas / stream 索引 | `generate_vita_asset_profile_tsukihime_540.py`、`generate-vita-atlas-index.py`、`generate-vita-stream-index.py` |
+| 月姬启动 / atlas / stream 索引 | `python -m vita_asset_pipeline` 的 `--bind-project` |
 | 构建输入收据 | `vita-build-receipt.py`，历史收据不随文档编辑改写 |
 | 缓存清理 | `clean-project.py` 默认预览，`--apply` 执行；保护素材、VPK、Git、证据与 vendor |
 
@@ -23,7 +23,7 @@
 
 | 阶段 | 工具 / 边界 |
 | --- | --- |
-| 自备原始数据检查 | `hactool/extract_tsukihime.py`、`hactool/nsp_tool.py`、`inventory_romfs.py`、`inspect_romfs_archives.py` |
+| 自备原始数据检查 | `python -m vita_asset_pipeline.nsp_tool`、`inventory_romfs.py`、`inspect_romfs_archives.py` |
 | 公共图像 / 媒体 | `compact_media.py`、`create_compact.py` 等；需匹配输入与对应媒体工具 |
 | 原生 GXT 编码 | `make-vita-assets.py`、`migrate-vita-native-color.py`、`native-color-blocks.c`；后两者也被其他转换器导入 |
 | UI 范围直接读取 | `prepare_vita_ui_ranges.py`，自动识别 allui / w_allui；需同步清单和三类索引 |

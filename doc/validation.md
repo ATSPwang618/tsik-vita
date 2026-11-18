@@ -76,8 +76,8 @@ python3 -B -m unittest discover -s tools -p 'test_tsukihime_*.py'
 python3 -B -m unittest discover -s tools -p 'test_prepare_vita_ui_ranges.py'
 python3 -B -m unittest discover -s tools -p 'test_vita_gpu_replay.py'
 python3 tools/compile-vita-offline-shaders.py --check
-python3 tools/generate_vita_asset_profile_tsukihime_540.py --check
-python3 tools/generate-vita-atlas-index.py dist/TSUKIHIME-RE/assets knife/knife/data/vita_atlas_index_tsukihime_540p.rs --archive w_allui --check
+python3 -m vita_asset_pipeline.asset_profile --assets dist/TSUKIHIME-RE/assets --output knife/knife-platform-vita/src/asset_profile_tsukihime_540p.rs --check
+python3 -m vita_asset_pipeline.atlas_index dist/TSUKIHIME-RE/assets knife/knife/data/vita_atlas_index_tsukihime_540p.rs --archive w_allui --check
 python3 tools/check-vita-package.py release/knife-vita-tsukihime-540p.vpk KNIF00541 --release
 bash tools/test-vita-reservation.sh
 bash tools/test-vita-lossless.sh

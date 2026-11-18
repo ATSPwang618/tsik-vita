@@ -219,6 +219,14 @@ mod tests {
             CheckReport { files: 1, read_bytes: (2 * PROBE_BYTES) as u64 });
         let bad = FileSpec { content: ContentCheck::Edges { first: 0, last: 0 }, ..spec };
         assert_eq!(check_with_audio(&f.0, &[bad], Some(&banks)).unwrap_err().failure, Failure::Content);
+
+        // Matches vita_asset_pipeline.audio_bank's v1 key for names the 32-byte field cannot store.
+        let alias = Fixture::new();
+        alias.write("voice.mrg", &bank("__kdd4f1dbf4516dfd4.ogg", &data));
+        alias.write("bgm.mrg", &bank("M01.ogg", b"data"));
+        let aliased = AudioBanks::open(&alias.0).unwrap().unwrap();
+        let range = aliased.entry(&alias.0.join("stream/voice(special).ogg")).unwrap();
+        assert_eq!(range.read_all(data.len()).unwrap(), data);
     }
 
     const SMALL: FileSpec = FileSpec { path: "language-profile.txt", bytes: 9, content: ContentCheck::Full(0xcbf43926) };

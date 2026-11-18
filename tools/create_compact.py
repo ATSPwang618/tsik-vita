@@ -132,7 +132,8 @@ def convert_entry(cache: Path, image_source: Path, archive: str, index: int, nam
 def convert_archive(source: Path, assets: Path, image_source: Path, name: str, strips: int, jobs: int) -> dict:
     report = assets / f'{name}.compact.json'
     source_sha = digest(source / f'{name}.mrg')
-    converter_sha = digest(Path(__file__)) + digest(ROOT / 'tools/compact_media.py')
+    converter_sha = (digest(Path(__file__)) + digest(ROOT / 'tools/compact_media.py')
+                     + digest(ROOT / 'vita_asset_pipeline/opus.py'))
     if report.exists():
         record = json.loads(report.read_text(encoding='utf-8'))
         if record.get('profile') == PROFILE and record.get('converter_sha256') == converter_sha:

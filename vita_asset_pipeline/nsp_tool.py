@@ -6,9 +6,9 @@ JSON inventory (optionally with SHA-256 of every entry), and extracts entries
 to a directory, hashing while streaming. It never touches key material.
 
 Usage:
-  py -3 nsp_tool.py list   <nsp> [--hash] [--json out.json]
-  py -3 nsp_tool.py extract <nsp> --outdir DIR [--include REGEX] [--exclude REGEX]
-                                    [--manifest out.json] [--hash-existing]
+  python -m vita_asset_pipeline.nsp_tool list <nsp> [--hash] [--json out.json]
+  python -m vita_asset_pipeline.nsp_tool extract <nsp> --outdir DIR
+      [--include REGEX] [--exclude REGEX] [--manifest out.json] [--reuse] [--rehash]
 
 Exit codes: 0 ok, 2 invalid container, 3 I/O/selection failure.
 """

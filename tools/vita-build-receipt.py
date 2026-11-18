@@ -89,20 +89,25 @@ sources += [root / 'knife/Cargo.toml', root / 'knife/Cargo.lock',
 # Asset regeneration is independent of compiling the checked-in metadata. Its
 # tools are recorded when present, never required as hidden packaging inputs.
 sources.extend(root / 'tools' / name for name in (
-    'generate-vita-stream-index.py', 'generate-vita-atlas-index.py', 'vita_image_metadata.py',
+    'vita_image_metadata.py',
     'migrate-vita-native-color.py', 'native-color-blocks.c', 'generate_vita_asset_profile_540.py',
-    'generate_vita_asset_profile_tsukihime_540.py', 'repair-tsukihime-assets.py', 'compact_media.py',
+    'repair-tsukihime-assets.py', 'compact_media.py',
     'make-tsukihime-ja-zc.py', 'test_tsukihime_bilingual.py', 'verify-tsukihime-runtime-assets.py',
     'stabilize-tsukihime-assets.py', 'test_tsukihime_stability.py',
     'prepare_vita_ui_ranges.py', 'test_prepare_vita_ui_ranges.py',
     'generate-ps-operation-shaders.py', 'generate-material-variants.py',
     'build-tsukihime-display-tier.py', 'verify-tsukihime-display-tier.py',
     'test_tsukihime_display_tier.py', 'apply-tsukihime-quality.py',
-    'rebuild-tsukihime-quality.py', 'restore_tsukihime_quality.py', 'pack-vita-audio.py',
+    'rebuild-tsukihime-quality.py', 'restore_tsukihime_quality.py',
     'split-vita-mrg.py', 'generate-vita-live-alpha-coverage.py', 'compile-vita-normal-multiply.py',
     'export-tsukihime-images.py', 'image-export-gxt.rs',
     'test_rebuild_tsukihime_quality.py', 'test_export_tsukihime_images.py',
 ) if (root / 'tools' / name).is_file())
+sources.extend(p for p in (root / 'vita_asset_pipeline').glob('*')
+               if p.is_file() and p.suffix in ('.py', '.txt'))
+asset_entrypoint = root / 'prepare-tsukihime-vita.py'
+if asset_entrypoint.is_file():
+    sources.append(asset_entrypoint)
 sources.extend(p for p in (root / "knife/vita/vendor").rglob("*") if p.is_file())
 source_files = [{"path": p.relative_to(root).as_posix(), "bytes": p.stat().st_size, "sha256": sha256(p)}
                 for p in sorted(set(sources))]

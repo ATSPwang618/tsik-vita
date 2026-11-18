@@ -11,7 +11,7 @@ const HEADER: usize = 16;
 const RECORD: usize = 40;
 const NAME_BYTES: usize = 32;
 const MAX_MEMBERS: usize = 32_768;
-const MAX_BYTES: u64 = 1024 * 1024 * 1024;
+const MAX_BYTES: u64 = i32::MAX as u64;
 const READ_CHUNK: usize = 32 * 1024;
 pub(crate) const VOICE: &str = "voice.mrg";
 pub(crate) const BGM: &str = "bgm.mrg";
@@ -36,6 +36,20 @@ fn name(record: &[u8]) -> &[u8] {
 
 fn extent(record: &[u8]) -> (u32, u32) {
     (u32_le(&record[32..36]), u32_le(&record[36..40]))
+}
+
+fn safe_name(name: &[u8]) -> bool {
+    name.iter().all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(byte))
+}
+
+fn aliased_opus_key(name: &[u8]) -> Option<String> {
+    if !name.ends_with(b".ogg") || (name.len() < NAME_BYTES && safe_name(name)) {
+        return None;
+    }
+    let digest = name.iter().fold(0xcbf29ce484222325u64, |value, byte| {
+        (value ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+    });
+    Some(format!("__k{digest:016x}.ogg"))
 }
 
 impl Bank {
@@ -69,7 +83,7 @@ impl Bank {
             let (offset, size) = extent(record);
             if key <= previous || key.len() == NAME_BYTES
                 || record[key.len()..NAME_BYTES].iter().any(|&byte| byte != 0)
-                || !key.iter().all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(byte))
+                || !safe_name(key)
                 || !(key.ends_with(b".ogg") || key.ends_with(b".bgmstart.mrg"))
                 || u64::from(offset) != end || size == 0
             {
@@ -140,6 +154,8 @@ impl AudioBanks {
             return None;
         }
         let key = path.file_name()?.to_str()?.as_bytes();
+        let alias = aliased_opus_key(key);
+        let key = alias.as_deref().map(str::as_bytes).unwrap_or(key);
         for bank in [&self.bgm, &self.voice] {
             if let Some((offset, length)) = bank.find(key) {
                 return Some(AudioRange { bank: bank.clone(), offset, length });

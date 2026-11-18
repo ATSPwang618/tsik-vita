@@ -12,8 +12,23 @@ import zlib
 HEADER = struct.Struct("<8sII")
 RECORD = struct.Struct("<32sII")
 MAGIC = b"KAUDMRG1"
-LIMIT = 1024 * 1024 * 1024
+# Stay within positive signed 32-bit seeks on both Vita and desktop.
+LIMIT = 0x7fffffff
 TRACK = re.compile(r"(?:M[0-9]{2}s?|MOON02_(?:BGM|SONG)[0-9]{2})\.ogg")
+BANK_NAME = re.compile(r"[A-Za-z0-9_.-]{1,31}")
+
+
+def member_key(name):
+    """Fit long or punctuated stream names in the existing KAUDMRG1 field."""
+    if BANK_NAME.fullmatch(name):
+        return name
+    suffix = ".bgmstart.mrg" if name.endswith(".bgmstart.mrg") else ".ogg"
+    if suffix != ".ogg":
+        raise ValueError(f"unsupported long BGM sidecar name: {name}")
+    digest = 0xcbf29ce484222325
+    for byte in name.encode("utf-8"):
+        digest = ((digest ^ byte) * 0x100000001b3) & 0xffffffffffffffff
+    return f"__k{digest:016x}{suffix}"
 
 
 def inventory(marker):
@@ -107,7 +122,7 @@ def build(base, destination, marker, overlay=None, check=False):
     return results
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--assets", type=Path, required=True, help="base assets directory")
     parser.add_argument("--output", type=Path, required=True, help="destination assets directory")
@@ -116,3 +131,7 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true", help="verify both output banks against the manifest")
     args = parser.parse_args()
     print(json.dumps(build(args.assets, args.output, args.manifest, args.overlay, args.check), indent=2))
+
+
+if __name__ == "__main__":
+    main()
