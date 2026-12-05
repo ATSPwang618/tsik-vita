@@ -7,6 +7,7 @@
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/power.h>
+#include <psp2/rtc.h>
 
 /* The loader reads these by name, so the sections must survive --gc-sections:
    only weak references exist, and -ffunction-sections/-fdata-sections dropped
@@ -95,6 +96,19 @@ int32_t kv_read_range(const char *path, KvIoRequest *request) {
 }
 
 uint64_t kv_clock_us(void) { return sceKernelGetProcessTimeWide(); }
+
+int32_t kv_local_clock_fields(uint16_t out[6]) {
+    SceDateTime time = {0};
+    int32_t rc = sceRtcGetCurrentClockLocalTime(&time);
+    if (rc != 0) return rc;
+    out[0] = time.year;
+    out[1] = time.month;
+    out[2] = time.day;
+    out[3] = time.hour;
+    out[4] = time.minute;
+    out[5] = time.second;
+    return 0;
+}
 
 /* A real reference keeps the surrounding object pulled from the static library
  * and the data section alive under --gc-sections. */

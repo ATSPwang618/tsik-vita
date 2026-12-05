@@ -8,6 +8,7 @@ unsafe extern "C" {
     fn kv_init_data_dir() -> i32;
     fn kv_read_range(path: *const std::ffi::c_char, request: *mut IoRequest) -> i32;
     fn kv_clock_us() -> u64;
+    fn kv_local_clock_fields(out: *mut u16) -> i32;
     fn kv_runtime_memory(report: *mut RuntimeMemory);
     fn kv_memory_available(report: *mut u32) -> i32;
     fn kv_join_worker(input: u32, result: *mut i32) -> i32;
@@ -42,6 +43,13 @@ pub fn runtime_memory() -> RuntimeMemory {
     // SAFETY: the C side writes exactly this repr(C) struct.
     unsafe { kv_runtime_memory(&mut report) };
     report
+}
+
+/// The system RTC's local civil time; never fall back to a hard-coded offset.
+pub fn local_clock_fields() -> Option<[u16; 6]> {
+    let mut fields = [0; 6];
+    // SAFETY: the C wrapper writes at most six u16 fields to this array.
+    (unsafe { kv_local_clock_fields(fields.as_mut_ptr()) } == 0).then_some(fields)
 }
 
 /// Heap headroom is an accounting estimate, not the largest contiguous block.

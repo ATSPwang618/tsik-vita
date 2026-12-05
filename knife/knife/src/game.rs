@@ -6304,6 +6304,9 @@ impl Game {
             return out;
         }
         let a = if self.hide_text { 0.0 } else { self.page.alpha };
+        let choice_alpha = choice::choice_display_alpha(
+            self.assets.build, self.hide_text, self.page.visible, self.page.alpha,
+        );
         if a > 0.0 {
             let content = 1.0 - self.page.dim;
             let layer = a * (2.0 * (content - 0.5)).clamp(0.0, 1.0);
@@ -6316,7 +6319,7 @@ impl Game {
             let (ox, oy) = self.msg_offset();
             // sub_391A0 composites the window (target 29), then draws the choice (sub_84E50), then composites
             // the text (target 30): the page text stays above the choice backdrop
-            self.choice_quads(r, &mut out, a);
+            self.choice_quads(r, &mut out, choice_alpha);
             let revealed = self.page.revealed;
             // A single long message can run below the canvas when enlarged.
             // Follow the revealed line so the end and the advance marker stay visible.
@@ -6477,7 +6480,7 @@ impl Game {
             }
         }
         if a <= 0.0 {
-            self.choice_quads(r, &mut out, a);
+            self.choice_quads(r, &mut out, choice_alpha);
         }
         // the end of jp_391A0: SEWI's select over everything (sub_656A0)
         self.wik_quads(r, &mut out);
@@ -7380,7 +7383,9 @@ impl Game {
                 // mean abs 1.41 without the window against 28.6 with it; over the first choice 1.44 with the
                 // backdrop alone, 6.43 with the window instead; the backlog's 0.75 black leaves 0.417 =
                 // 0.25 / (1 - 102/255) of the windowed page)
-                let a = if self.touch_hidden { 0.0 } else { self.page.alpha };
+                let a = choice::choice_display_alpha(
+                    self.assets.build, self.touch_hidden, self.page.visible, self.page.alpha,
+                );
                 if let Some(q) = self.choice_backdrop(r, a) {
                     r.draw(&mut enc, &self.canvas, None, &[q]);
                 }
@@ -7639,15 +7644,17 @@ impl Game {
 
     /// Whether the game is at a point that can be saved (a message or a choice).
     pub fn can_save(&self) -> bool {
+        self.save_allowed(false)
+    }
+
+    fn save_allowed(&self, manual_list: bool) -> bool {
         #[cfg(target_os = "vita")]
         if self.resource_error.is_some() {
             return self.recovery_checkpoint.point().is_some() && !self.ended;
         }
-        // a SELS / SELA question is not a resumable point (knife keeps no record kind for it)
-        // (Witch on the Holy Night writes its snapshot at the WIK select and the TeaTime menu too: sub_65380's
-        // quick save, sub_745E0's save and title buttons)
-        let choice_ok = self.choice.as_ref().is_some_and(|c| c.kind == ChoiceKind::Page || c.kind == ChoiceKind::Wik);
-        (self.wait == Wait::Click || (self.wait == Wait::Choice && choice_ok) || self.wait == Wait::TeaTime) && !self.ended
+        // The SELA question is not itself a resumable point. Only its manual list
+        // may write the existing save point while the question waits for it to close.
+        choice::save_wait_allowed(self.wait, self.choice.as_ref(), manual_list) && !self.ended
     }
 
     /// The snapshot a save writes: the save point (see `save_point`). The exe's record (word_F17FF0) is only
@@ -7657,6 +7664,18 @@ impl Game {
         if !self.can_save() {
             return None;
         }
+        self.timestamped_save_point()
+    }
+
+    /// Only the manual save list can save while SELA is waiting for it to close.
+    pub(crate) fn manual_save_data(&self) -> Option<crate::save::SaveData> {
+        if !self.save_allowed(true) {
+            return None;
+        }
+        self.timestamped_save_point()
+    }
+
+    fn timestamped_save_point(&self) -> Option<crate::save::SaveData> {
         #[cfg(target_os = "vita")]
         if self.resource_error.is_some() {
             return self.recovery_checkpoint.point().map(|s| crate::save::SaveData {

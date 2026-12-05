@@ -23,6 +23,8 @@ void kv_free(void *buffer);
 int32_t kv_init_data_dir(void);
 int32_t kv_read_range(const char *path, KvIoRequest *request);
 uint64_t kv_clock_us(void);
+/* Year, month, day, hour, minute, second in the system timezone. */
+int32_t kv_local_clock_fields(uint16_t out[6]);
 /* Runtime view of the loader's heap/stack sizes. These read the same symbols the
  * newlib loader consumes, so they prove the constants were linked, not guessed. */
 typedef struct KvRuntimeMemory {

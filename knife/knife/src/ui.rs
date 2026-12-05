@@ -5554,7 +5554,11 @@ impl Ui {
     }
 
     fn save(&mut self, game: &mut Game, _r: &Renderer, slot: usize) {
-        let Some(data) = game.save_data() else { return };
+        let Some(data) = game.manual_save_data() else {
+            tracing::warn!("save to slot {slot}: no resumable save point");
+            self.popup(game, 189, 480.0);
+            return;
+        };
         // sub_50FC0: "セーブ中です" (183) is shown with a 1200-frame limit but held (sub_4ABD0(1)) and closed
         // (sub_4ACD0) once the write is done and 30 frames have passed since it opened; "セーブに失敗しました"
         // (189) on failure

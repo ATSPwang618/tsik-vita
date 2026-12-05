@@ -84,7 +84,7 @@ fn main() {
     }
     for library in ["SceLibKernel_stub", "SceKernelThreadMgr_stub", "SceIofilemgr_stub", "SceProcessmgr_stub",
         "SceGxm_stub", "SceDisplay_stub", "SceSysmem_stub", "SceAudio_stub",
-        "SceAvPlayer_stub", "SceSysmodule_stub", "SceJpeg_stub", "ScePower_stub",
+        "SceAvPlayer_stub", "SceSysmodule_stub", "SceJpeg_stub", "ScePower_stub", "SceRtc_stub",
         "SceShaccCg_stub_weak", "SceKernelModulemgr_stub"] {
         println!("cargo:rustc-link-lib=static={library}");
     }

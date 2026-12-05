@@ -257,8 +257,27 @@ pub fn file() -> PathBuf {
 /// fields of the console's local time (sdk time zone conversion before sub_5A910), so timestamps are kept in
 /// local time throughout.
 pub fn now() -> u64 {
+    #[cfg(target_os = "vita")]
+    return save_timestamp(knife_platform_vita::local_clock_fields(), chrono_local_timestamp);
+    #[cfg(not(target_os = "vita"))]
+    chrono_local_timestamp()
+}
+
+fn chrono_local_timestamp() -> u64 {
     let t = chrono::Local::now();
     (t.timestamp() + i64::from(t.offset().local_minus_utc())).max(0) as u64
+}
+
+#[cfg(any(target_os = "vita", test))]
+fn save_timestamp(native_local: Option<[u16; 6]>, fallback: impl FnOnce() -> u64) -> u64 {
+    let local_seconds = native_local.and_then(|[year, month, day, hour, minute, second]| {
+        let dt = chrono::NaiveDate::from_ymd_opt(year.into(), month.into(), day.into())?
+            .and_hms_opt(hour.into(), minute.into(), second.into())?;
+        // Store civil fields unchanged: `and_utc` supplies an epoch for the
+        // arithmetic; it does not apply a second timezone conversion.
+        u64::try_from(dt.and_utc().timestamp()).ok()
+    });
+    local_seconds.unwrap_or_else(fallback)
 }
 
 /// `YYYY/MM/DD HH:MM` of a local timestamp (`now`).
@@ -277,4 +296,24 @@ pub fn format_time(ts: u64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
     format!("{y:04}/{m:02}/{d:02} {:02}:{:02}", secs / 3600, secs / 60 % 60)
+}
+
+#[cfg(test)]
+mod regression_tests {
+    use super::*;
+
+    #[test]
+    fn regression_vita_clock_keeps_its_local_civil_fields_in_the_record() {
+        let ts = save_timestamp(Some([2026, 11, 30, 14, 9, 38]), || 1);
+        assert_eq!(format_time(ts), "2026/11/30 14:09");
+        let rec = crate::savedata::record(&crate::savedata::empty_page(), None, ts);
+        assert_eq!(crate::savedata::record_date(&rec), [2026, 11, 30, 14, 9, 38]);
+        assert_eq!(crate::savedata::record_time(&rec), ts);
+    }
+
+    #[test]
+    fn regression_missing_or_invalid_vita_clock_uses_fallback() {
+        assert_eq!(save_timestamp(None, || 123), 123);
+        assert_eq!(save_timestamp(Some([2026, 2, 30, 14, 9, 38]), || 456), 456);
+    }
 }

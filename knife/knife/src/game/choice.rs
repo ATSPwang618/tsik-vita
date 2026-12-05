@@ -30,6 +30,31 @@ pub enum ChoiceKind {
     Wik,
 }
 
+pub(super) fn save_wait_allowed(wait: Wait, choice: Option<&Choice>, manual_list: bool) -> bool {
+    match wait {
+        Wait::Click | Wait::TeaTime => true,
+        Wait::Choice => choice.is_some_and(|c| {
+            matches!(c.kind, ChoiceKind::Page | ChoiceKind::Wik)
+                || (manual_list && c.kind == ChoiceKind::Save && c.state == 7)
+        }),
+        _ => false,
+    }
+}
+
+pub(super) fn choice_display_alpha(
+    build: knife_core::exe::Build, text_hidden: bool, page_visible: bool, page_alpha: f32,
+) -> f32 {
+    if text_hidden {
+        0.0
+    } else if build == knife_core::exe::Build::Overseas && !page_visible {
+        // A script can close the message window (CLO3) before SELD. The choice
+        // still has its own fade/reveal and does not reopen the message window.
+        1.0
+    } else {
+        page_alpha
+    }
+}
+
 pub struct Choice {
     pub(super) var: String,
     pub(super) kind: ChoiceKind,
@@ -632,7 +657,7 @@ impl Game {
     /// SELA: the save screen should open now (state 6 -> 7).
     pub fn take_choice_save(&mut self) -> bool {
         match &mut self.choice {
-            Some(c) if c.state == 6 => {
+            Some(c) if c.kind == ChoiceKind::Save && c.state == 6 => {
                 c.state = 7;
                 true
             }
@@ -986,3 +1011,36 @@ impl Game {
 pub const DIALOG_BUTTONS: [(f32, bool); 2] = [(241.0, false), (327.0, true)];
 pub const DIALOG_BUTTON_Y: f32 = 238.52;
 
+
+#[cfg(test)]
+mod regression_tests {
+    use super::*;
+    use knife_core::exe::Build;
+
+    #[test]
+    fn regression_chapter_save_only_allows_the_open_manual_list() {
+        let mut choice = Choice::new("_D000".into(), ChoiceKind::Save, Vec::new());
+        for state in [1, 3, 5, 6, 7, 4] {
+            choice.state = state;
+            assert!(!save_wait_allowed(Wait::Choice, Some(&choice), false));
+            assert_eq!(save_wait_allowed(Wait::Choice, Some(&choice), true), state == 7,
+                "SELA state {state}");
+        }
+        choice.kind = ChoiceKind::Hint;
+        choice.state = 7;
+        assert!(!save_wait_allowed(Wait::Choice, Some(&choice), true));
+        choice.kind = ChoiceKind::Page;
+        assert!(save_wait_allowed(Wait::Choice, Some(&choice), false));
+        assert!(save_wait_allowed(Wait::Click, None, false));
+        assert!(!save_wait_allowed(Wait::Movie, None, true));
+    }
+
+    #[test]
+    fn regression_overseas_choices_survive_the_script_closing_the_window() {
+        assert_eq!(choice_display_alpha(Build::Overseas, false, false, 0.0), 1.0);
+        // Reloaded ATSV(1) restores the message; keep its ordinary window fade.
+        assert_eq!(choice_display_alpha(Build::Overseas, false, true, 0.6), 0.6);
+        assert_eq!(choice_display_alpha(Build::Overseas, true, false, 0.0), 0.0);
+        assert_eq!(choice_display_alpha(Build::Witch, false, false, 0.0), 0.0);
+    }
+}
