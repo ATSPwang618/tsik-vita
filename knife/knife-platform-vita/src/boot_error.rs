@@ -24,6 +24,8 @@ pub fn raster(error: &AssetError) -> Vec<u8> {
     text(&mut pixels, 16, 22, 2, "ASSETS REQUIRED", [246, 200, 105, 255]);
     text(&mut pixels, 16, 64, 2, error.description(), [246, 246, 246, 255]);
     text(&mut pixels, 16, 92, 1, error.path, [246, 200, 105, 255]);
+    #[cfg(feature = "tsukihime")]
+    text(&mut pixels, 16, 200, 1, "IF USING PAK, COPY ALL THREE VOLUMES.", [220, 225, 233, 255]);
     for (y, line) in [
         (128, PACK_DESCRIPTION),
         (144, "COPY ITS COMPLETE ASSETS FOLDER TO:"),

@@ -128,8 +128,7 @@ fn check_with_audio(root: &Path, specs: &[FileSpec], banks: Option<&AudioBanks>)
         let mut file = File::open(path).map_err(|e| error(
             if e.kind() == std::io::ErrorKind::NotFound { Failure::Missing } else { Failure::Read }
         ))?;
-        let metadata = std::fs::metadata(root.join(spec.path)).map_err(|_| error(Failure::Read))?;
-        if !metadata.is_file() { return Err(error(Failure::Read)); }
+        if !knife_core::file_io::is_file(root.join(spec.path)) { return Err(error(Failure::Read)); }
         // Vita newlib stat/off_t truncates at 2 GiB. Query and seek through the
         // same SDK 64-bit reader used by MRG archives; never normalize a bad size.
         if file_len(&mut file).map_err(|_| error(Failure::Read))? != spec.bytes { return Err(error(Failure::Size)); }

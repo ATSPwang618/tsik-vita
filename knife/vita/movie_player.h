@@ -43,6 +43,7 @@ enum { KV_MOVIE_READY = 0, KV_MOVIE_PLAYING = 1, KV_MOVIE_PAUSED = 2,
 /* Open failure can leave *out non-NULL only if native Close also failed. The
  * owner and (for memory sources) the encoded storage must then remain alive. */
 int kv_movie_open_file(const char *path, KvMovie **out);
+int kv_movie_open_span(const char *path, uint64_t offset, uint64_t length, KvMovie **out);
 /* Immutable bytes must remain alive through successful Close; no encoded copy. */
 int kv_movie_open_memory(const uint8_t *bytes, uint32_t length, KvMovie **out);
 /* Manual playback: wait at most 5 s for READY, inspect <=64 streams, enable

@@ -403,15 +403,24 @@ version = "0.9.4"
 dependencies = [
  "anyhow",
  "bcdec_rs",
+ "crc32fast",
  "flate2",
+ "knife-perf",
  "memmap2",
  "tracing",
 ]
 
 [[package]]
+name = "knife-perf"
+version = "0.1.0"
+
+[[package]]
 name = "knife-platform-vita"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
+ "knife-core",
+ "knife-perf",
  "knife-render-api",
 ]
 
@@ -422,6 +431,7 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "glam",
+ "knife-perf",
  "knife-platform-vita",
  "knife-render-api",
  "pollster",

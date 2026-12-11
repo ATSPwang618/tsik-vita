@@ -10,8 +10,8 @@ pub struct Profile {
 impl Profile {
     pub fn load(root: &Path) -> Result<Option<Self>> {
         let path = root.join("language-profile.txt");
-        if !path.exists() { return Ok(None); }
-        let text = std::fs::read_to_string(path).context("reading language profile")?;
+        if !knife_core::file_io::is_file(&path) { return Ok(None); }
+        let text = knife_core::file_io::read_to_string(path).context("reading language profile")?;
         let mut lines = text.lines();
         ensure!(lines.next() == Some("knife-languages-v1"), "unknown language profile");
         let ids = lines.map(|line| {
@@ -22,7 +22,7 @@ impl Profile {
         // JA/ZC retains the Japanese atlas used for positional aliases. The older
         // EN/ZC distribution needs its exported sidecar because JA was removed.
         let alias_text = if ids == [0, 2] { String::new() } else {
-            std::fs::read_to_string(root.join("ui-aliases.tsv")).context("reading UI aliases")?
+            knife_core::file_io::read_to_string(root.join("ui-aliases.tsv")).context("reading UI aliases")?
         };
         for line in alias_text.lines() {
             let (base, name) = line.split_once('\t').context("invalid UI alias")?;

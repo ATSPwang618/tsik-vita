@@ -25,6 +25,19 @@
 
 转换工具可以独立复制使用，详见[素材转换说明](vita_asset_pipeline/README.md)。
 
+### 可选：三卷资源包（TSIKPAK1）
+
+需要支持 TSIKPAK1 的新版 VPK。已转换好的散装资源可直接打包，不需要重新提取、解码或转码：
+
+```powershell
+python -m vita_asset_pipeline.pack_volumes build dist/TSUKIHIME-RE/assets dist/TSUKIHIME-RE-packed/assets
+python -m vita_asset_pipeline.pack_volumes verify dist/TSUKIHIME-RE-packed/assets --assets dist/TSUKIHIME-RE/assets
+```
+
+把输出中的 `tsik-assets.001.pak`、`.002.pak`、`.003.pak` 一起放到 `ux0:data/TSUKIHIME-RE/assets/`。校验清单 `tsik-assets.sha256.json` 留在电脑即可，启动器不需要它。散装版仍可用；启动器只要发现任意一个分卷，就要求三卷齐全，不会用散装文件补缺。要切回散装版，请把三卷都移出该目录，并保留完整的散装资源。`saves/` 不需要移动。
+
+启动时仅做快速检查。传输后如需确认各卷的全部字节，可把 Vita 挂载为磁盘，运行 `Get-FileHash -Algorithm SHA256 -LiteralPath 'E:/data/TSUKIHIME-RE/assets/tsik-assets.001.pak'`（依次校验三个卷，按实际盘符调整），与清单中相应的 `sha256` 对照。若发现某卷不匹配，只需重传该卷；此格式不能修复 USB 掉盘。
+
 ## 打包
 
 在 Linux、macOS 或 Windows 的 WSL 环境准备 VitaSDK、Python 3、CMake 和 Ninja，然后从仓库根目录运行：

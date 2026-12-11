@@ -8,7 +8,7 @@
 //! within the decoder's current 960x544 limit. Unsupported modes fail explicitly.
 
 use std::fmt;
-use std::fs::File;
+use knife_core::file_io::ReadFile as File;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
 const MAX_BOXES: usize = 4096;

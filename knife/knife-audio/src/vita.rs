@@ -815,7 +815,7 @@ impl StreamDecoder {
             let name = path.to_str().ok_or("stream path is not UTF-8")?;
             return AudioStream::open_file(name).map(Self::Ogg).map_err(|e| e.to_string());
         }
-        let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        let mut file = knife_core::file_io::ReadFile::open(path).map_err(|e| e.to_string())?;
         let mut magic = [0u8; 4];
         file.read_exact(&mut magic).map_err(|e| e.to_string())?;
         if &magic == b"OggS" {

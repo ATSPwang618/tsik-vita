@@ -5768,7 +5768,7 @@ impl Game {
     /// (of `<folder>3`), each with the exfont runs (exfont_nx01.bffnt).
     pub fn load_fonts(assets: &Assets, r: &Renderer) -> anyhow::Result<(FontAtlas, Option<FontAtlas>)> {
         use anyhow::Context as _;
-        let exfont = std::fs::read(assets.romfs.join("exfont_nx01.bffnt"));
+        let exfont = knife_core::file_io::read(assets.romfs.join("exfont_nx01.bffnt"));
         if let Err(e) = &exfont {
             tracing::warn!("exfont: {e}");
         }
@@ -5779,7 +5779,7 @@ impl Game {
             f
         };
         let path = assets.font_path("").with_context(|| format!("no font in {}", assets.language_folder()))?;
-        let data = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+        let data = knife_core::file_io::read(&path).with_context(|| format!("reading {}", path.display()))?;
         let mut font = with_exfont(FontAtlas::new(r, data)?);
         // the rest of the font list (sub_CA500): `<folder>2`, `<folder>3`
         let mut fallbacks = 0;
@@ -5787,7 +5787,7 @@ impl Game {
         for suffix in ["2", "3"] {
             if let Some(p) = assets.font_path(suffix) {
                 if paths.contains(&p) { continue; }
-                let d = std::fs::read(&p).with_context(|| format!("reading {}", p.display()))?;
+                let d = knife_core::file_io::read(&p).with_context(|| format!("reading {}", p.display()))?;
                 font.add_fallback(d).unwrap_or_else(|e| tracing::warn!("font {suffix}: {e:#}"));
                 paths.push(p);
                 fallbacks += 1;
@@ -5806,12 +5806,12 @@ impl Game {
                 tracing::info!(fallbacks, "message font uses shared system fallbacks");
             }
         }
-        let bubble = match assets.font_path("3").map(|p| std::fs::read(&p).with_context(|| format!("reading {}", p.display()))) {
+        let bubble = match assets.font_path("3").map(|p| knife_core::file_io::read(&p).with_context(|| format!("reading {}", p.display()))) {
             Some(Ok(d)) => FontAtlas::new(r, d).map(with_exfont).and_then(|mut bubble| {
                 // The bilingual primary is shared by both styles; its two rare
                 // Chinese glyphs also need the subset fallback in bubble text.
                 if cfg!(feature = "tsukihime") && let Some(path) = assets.font_path("2") {
-                    bubble.add_fallback(std::fs::read(&path)?)?;
+                    bubble.add_fallback(knife_core::file_io::read(&path)?)?;
                 }
                 Ok(bubble)
             }).map_err(|e: anyhow::Error| tracing::warn!("bubble font: {e:#}")).ok(),

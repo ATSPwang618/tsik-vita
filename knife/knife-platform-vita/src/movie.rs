@@ -32,6 +32,7 @@ struct NativeAudioRead { timestamp_ms: u64, frames: u32, reserved: u32 }
 
 unsafe extern "C" {
     fn kv_movie_open_file(path: *const c_char, out: *mut *mut c_void) -> i32;
+    fn kv_movie_open_span(path: *const c_char, offset: u64, length: u64, out: *mut *mut c_void) -> i32;
     fn kv_movie_open_memory(bytes: *const u8, length: u32, out: *mut *mut c_void) -> i32;
     fn kv_movie_start(movie: *mut c_void) -> i32;
     fn kv_movie_source_ready(movie: *mut c_void, ready: *mut u32) -> i32;
@@ -118,10 +119,21 @@ pub struct MoviePlayer {
 }
 impl MoviePlayer {
     pub fn open_file(path: &str) -> Result<Self, MovieError> {
-        let path = CString::new(path).map_err(|_| MovieError::Argument)?;
+        let range = knife_core::file_io::packed_range(path).map_err(|_| MovieError::Io)?;
+        let (physical, span) = match &range {
+            Some(range) => {
+                let (path, offset, length) = range.location();
+                (path.to_str().ok_or(MovieError::Argument)?, Some((offset, length)))
+            }
+            None => (path, None),
+        };
+        let path = CString::new(physical).map_err(|_| MovieError::Argument)?;
         let mut raw = std::ptr::null_mut();
         // SAFETY: C copies the checked path and owns its FILE and callback state.
-        let code = unsafe { kv_movie_open_file(path.as_ptr(), &mut raw) };
+        let code = unsafe { match span {
+            Some((offset, length)) => kv_movie_open_span(path.as_ptr(), offset, length, &mut raw),
+            None => kv_movie_open_file(path.as_ptr(), &mut raw),
+        } };
         Self::from_open(code, raw, None)
     }
     pub fn open_memory(encoded: Arc<[u8]>) -> Result<Self, MovieError> {

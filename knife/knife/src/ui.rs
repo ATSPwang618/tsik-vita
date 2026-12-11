@@ -2214,7 +2214,7 @@ impl Ui {
         for &suffix in crate::languages::system_font_suffixes() {
             if let Some(font) = atlas.as_mut() {
                 if let Some(path) = game.assets.font_path(suffix) {
-                    match std::fs::read(&path).and_then(|bytes| font.add_fallback(bytes).map_err(std::io::Error::other)) {
+                    match knife_core::file_io::read(&path).and_then(|bytes| font.add_fallback(bytes).map_err(std::io::Error::other)) {
                         Ok(()) => {},
                         Err(e) => tracing::warn!("system font fallback {}: {e:#}", path.display()),
                     }
@@ -2235,7 +2235,7 @@ impl Ui {
         })?;
         let data = {
             let _read = knife_perf::Scope::new(knife_perf::Metric::FontRead);
-            std::fs::read(&path).map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()?
+            knife_core::file_io::read(&path).map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()?
         };
         FontAtlas::new(r, data).map_err(|e| tracing::warn!("{}: {e:#}", path.display())).ok()
     }

@@ -1,10 +1,11 @@
 //! Seekable raw Ogg banks. Index records are sorted by name and payloads are dense.
 use std::{
-    fs::File,
     io::{self, BufReader, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
 };
+
+use knife_core::file_io::{ReadFile as File, file_len};
 
 const MAGIC: &[u8; 8] = b"KAUDMRG1";
 const HEADER: usize = 16;
@@ -56,7 +57,7 @@ impl Bank {
     fn open(path: &Path) -> io::Result<Self> {
         let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid audio bank index");
         let mut file = File::open(path)?;
-        let length = file.metadata()?.len();
+        let length = file_len(&mut file)?;
         if !(HEADER as u64..=MAX_BYTES).contains(&length) {
             return Err(invalid());
         }
@@ -158,7 +159,7 @@ impl AudioBanks {
         let key = alias.as_deref().map(str::as_bytes).unwrap_or(key);
         for bank in [&self.bgm, &self.voice] {
             if let Some((offset, length)) = bank.find(key) {
-                return Some(AudioRange { bank: bank.clone(), offset, length });
+                return Some(AudioRange { source: AudioSource::Bank { bank: bank.clone(), offset }, length });
             }
         }
         None
@@ -185,15 +186,15 @@ pub fn encoded_size(path: &Path) -> io::Result<u64> {
     if packed_path(path) {
         return entry(path).map(|range| u64::from(range.length)).ok_or_else(missing);
     }
-    Ok(std::fs::metadata(path)?.len())
+    file_len(&mut File::open(path)?)
 }
 
 pub fn read_encoded(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
     if packed_path(path) {
         return entry(path).ok_or_else(missing)?.read_all(limit);
     }
-    let file = File::open(path)?;
-    if file.metadata()?.len() > limit as u64 {
+    let mut file = File::open(path)?;
+    if file_len(&mut file)? > limit as u64 {
         return Err(over_limit());
     }
     let mut bytes = Vec::new();
@@ -212,13 +213,24 @@ fn missing() -> io::Error {
     io::Error::new(io::ErrorKind::NotFound, "audio bank member missing")
 }
 
+enum AudioSource {
+    Bank { bank: Arc<Bank>, offset: u32 },
+    Packed(Mutex<BufReader<knife_core::asset_pack::RangeReader>>),
+}
+
 pub struct AudioRange {
-    bank: Arc<Bank>,
-    offset: u32,
+    source: AudioSource,
     length: u32,
 }
 
 impl AudioRange {
+    pub fn open_packed(path: &Path) -> io::Result<Option<Self>> {
+        let Some(range) = knife_core::file_io::packed_range(path)? else { return Ok(None); };
+        let file = range.open()?;
+        let length = u32::try_from(file.length()).map_err(io::Error::other)?;
+        Ok(Some(Self { source: AudioSource::Packed(Mutex::new(BufReader::with_capacity(8192, file))), length }))
+    }
+
     pub fn len(&self) -> u32 {
         self.length
     }
@@ -232,8 +244,18 @@ impl AudioRange {
             return Ok(0);
         }
         let probe = knife_perf::Scope::new(knife_perf::Metric::AudioBankRead);
-        let offset = u64::from(self.offset) + u64::from(position);
-        let mut input = self.bank.input.lock().map_err(|_| io::Error::other("audio bank lock"))?;
+        let (bank, offset) = match &self.source {
+            AudioSource::Bank { bank, offset } => (bank, u64::from(*offset) + u64::from(position)),
+            AudioSource::Packed(file) => {
+                let mut file = file.lock().map_err(|_| io::Error::other("packed audio lock"))?;
+                let seek = file.stream_position()? != u64::from(position);
+                if seek { file.seek(SeekFrom::Start(u64::from(position)))?; }
+                file.read_exact(&mut out[..count])?;
+                probe.finish(count as u64, u64::from(seek));
+                return Ok(count);
+            }
+        };
+        let mut input = bank.input.lock().map_err(|_| io::Error::other("audio bank lock"))?;
         let previous = input.position.take();
         match previous {
             Some(previous) if previous == offset => {}

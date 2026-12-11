@@ -444,7 +444,28 @@ fn run_game(log: &mut DevLog) -> Result<()> {
     }
     let assets_dir = PathBuf::from(ASSETS);
     let check_started = Instant::now();
-    match asset_check::check_assets_with_audio(&assets_dir) {
+    let checked = (|| {
+        #[cfg(feature = "tsukihime")]
+        match knife_core::asset_pack::Pack::open(&assets_dir) {
+            Ok(Some(pack)) => {
+                knife_core::file_io::mount(&assets_dir, pack).map_err(|_| asset_check::AssetError {
+                    path: "tsik-assets.001.pak", failure: asset_check::Failure::Read,
+                })?;
+                log.event("ASSETS source=TSIKPAK1");
+            }
+            Ok(None) => log.event("ASSETS source=loose"),
+            Err(error) => {
+                log.event(&format!("ASSET_PACK REJECT {error}"));
+                return Err(asset_check::AssetError { path: error.volume, failure: match error.source.kind() {
+                    std::io::ErrorKind::NotFound => asset_check::Failure::Missing,
+                    std::io::ErrorKind::InvalidData | std::io::ErrorKind::UnexpectedEof => asset_check::Failure::Content,
+                    _ => asset_check::Failure::Read,
+                }});
+            }
+        }
+        asset_check::check_assets_with_audio(&assets_dir)
+    })();
+    match checked {
         Ok((report, banks)) => {
             let counts = banks.as_ref().map_or([0, 0], |banks| banks.counts());
             if let Some(banks) = banks {

@@ -65,7 +65,7 @@ impl StreamResolver {
             if let Some(found) = self.memo.borrow().get(rel) { return found.clone(); }
         }
         let stat = |p: &Path| {
-            let probe = Scope::new(Metric::StreamStat); let found = p.is_file();
+            let probe = Scope::new(Metric::StreamStat); let found = knife_core::file_io::is_file(&p);
             probe.finish_hot(rel, 0, u64::from(found)); found
         };
         // Each candidate is checked at most once. The caller uses this same

@@ -294,7 +294,7 @@ impl Sound {
             if cached.is_none() {
                 let tx = self.tx.clone();
                 std::thread::spawn(move || {
-                    let res = std::fs::read(&path).map_err(anyhow::Error::from).and_then(|data| {
+                    let res = knife_core::file_io::read(&path).map_err(anyhow::Error::from).and_then(|data| {
                         let (base, prefix) = knife_audio::codec::decode_stream_part(&data, start, start + 48_000)?;
                         let _ = tx.send((generation, id, Ok(Loaded::Prefix(base, prefix))));
                         let mut pcm = knife_audio::codec::decode_stream(&data)?;

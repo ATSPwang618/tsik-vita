@@ -3,10 +3,8 @@
 use anyhow::{Context, Result, ensure};
 #[cfg(target_os = "vita")]
 use crate::vita_opus as opus;
-use std::{
-    fs::File,
-    io::{Read, Seek, SeekFrom},
-};
+use knife_core::file_io::{ReadFile as File, file_len};
+use std::io::{Read, Seek, SeekFrom};
 
 const MAX_PACKET: usize = 8 * 1024;
 const MAX_FRAMES: usize = 5_760;
@@ -31,7 +29,7 @@ pub(crate) struct NintendoStream {
 impl NintendoStream {
     pub(crate) fn open(mut file: File) -> Result<Self> {
         file.seek(SeekFrom::Start(0))?;
-        let file_len = file.metadata()?.len();
+        let file_len = file_len(&mut file)?;
         ensure!(file_len >= 0x24, "truncated Nintendo Opus header");
         let mut header = [0u8; 0x24];
         file.read_exact(&mut header)?;

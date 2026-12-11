@@ -19,3 +19,4 @@ python -m vita_asset_pipeline "游戏.xci" "输出目录" --keys "prod.keys"
 | `extract_tsukihime` | 提取已合并本体和更新的 NSP |
 | `audio_bank` | 从现成音频构建或验证 MRG |
 | `atlas_index`、`stream_index`、`asset_profile` | 生成或校验 Vita 构建元数据 |
+| `pack_volumes` | 将已转换的 `assets/` 生成三个不压缩分卷，或对分卷做全量 SHA-256 校验 |

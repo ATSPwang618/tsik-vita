@@ -175,9 +175,9 @@ impl Archive {
     }
 
     fn open_with(dir: &Path, base: &str, limits: ArchiveLimits, _mapped: bool) -> Result<Self> {
-        let hed = std::fs::read(dir.join(format!("{base}.hed")))
+        let hed = crate::file_io::read(dir.join(format!("{base}.hed")))
             .with_context(|| format!("reading {base}.hed"))?;
-        let nam = std::fs::read(dir.join(format!("{base}.nam"))).ok();
+        let nam = crate::file_io::read(dir.join(format!("{base}.nam"))).ok();
         let mut file = File::open(dir.join(format!("{base}.mrg")))
             .with_context(|| format!("opening {base}.mrg"))?;
         let mut mrg_len = file_len(&mut file)
@@ -207,9 +207,9 @@ impl Archive {
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 #[cfg(not(target_os = "vita"))]
-                if _mapped {
+                if let Some(physical) = file.physical().filter(|_| _mapped) {
                     // SAFETY: the game files are read-only inputs, never modified while mapped.
-                    Storage::Mapped(unsafe { Mmap::map(&file)? })
+                    Storage::Mapped(unsafe { Mmap::map(physical)? })
                 } else { Storage::File(Mutex::new(file)) }
                 #[cfg(target_os = "vita")]
                 Storage::File(Mutex::new(file))

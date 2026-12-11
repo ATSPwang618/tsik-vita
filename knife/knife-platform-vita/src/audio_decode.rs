@@ -60,6 +60,10 @@ pub struct AudioStream<'a> {
 }
 impl AudioStream<'static> {
     pub fn open_file(path: &str) -> Result<Self, AudioDecodeError> {
+        #[cfg(target_os = "vita")]
+        if let Some(range) = AudioRange::open_packed(std::path::Path::new(path)).map_err(|_| AudioDecodeError::Io)? {
+            return Self::open_range(range);
+        }
         let path = CString::new(path).map_err(|_| AudioDecodeError::Argument)?;
         let mut raw = std::ptr::null_mut();
         // SAFETY: path and out live through this call; C owns the resulting file and handle.
