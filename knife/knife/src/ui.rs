@@ -16,6 +16,8 @@ use crate::{
 mod pad;
 mod story_controls;
 mod touch;
+#[cfg(any(test, all(target_os = "vita", feature = "tsukihime")))]
+mod wait_notice;
 mod witch;
 #[cfg(feature = "tsukihime")]
 mod startup_credits;
@@ -283,6 +285,10 @@ const BANNER_KEYS: [[f32; 2]; 10] = [
 
 pub struct Ui {
     pub screen: Screen,
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    wait_display: Option<wait_notice::Display>,
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    wait_pages: wait_notice::Pages,
     /// a system sound already played for the input being handled (no cursor-move sound 0 on top)
     sounded: bool,
     /// screen to return to from a sub screen
@@ -1051,6 +1057,10 @@ impl Ui {
         let file = SaveFile::load();
         let mut ui = Self {
             screen: Screen::Title,
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            wait_display: None,
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            wait_pages: wait_notice::Pages::default(),
             stack: Vec::new(),
             stack_hover: Vec::new(),
             hover: None,
@@ -1305,8 +1315,51 @@ impl Ui {
 
     pub fn store_global(&mut self, game: &Game) {
         game.store_system(&mut self.file);
-        if let Err(e) = self.file.store() {
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        let settings = self.screen == Screen::Config;
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        let result = if settings {
+            self.store_with_notice(game, wait_notice::Message::Settings)
+        } else {
+            self.file.store()
+        };
+        #[cfg(not(all(target_os = "vita", feature = "tsukihime")))]
+        let result = self.file.store();
+        if let Err(e) = result {
             tracing::warn!("saving savedata.bin: {e:#}");
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            if settings { self.popup(game, 189, 480.0); }
+        }
+    }
+
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    fn store_with_notice(&self, game: &Game, message: wait_notice::Message) -> anyhow::Result<()> {
+        wait_notice::before(game, |game| {
+            if let Some(display) = &self.wait_display {
+                display.show(game.vita_display_canvas(), message, game.assets.language());
+            }
+        }, |_| self.file.store())
+    }
+
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    pub(crate) fn init_wait_notice(&mut self, r: &mut Renderer) {
+        let Some(font) = self.font_sys.as_mut() else {
+            tracing::warn!("could not prepare Vita wait notice: system font unavailable");
+            return;
+        };
+        let result = wait_notice::Display::new(r, font);
+        match result {
+            Ok(display) => self.wait_display = Some(display),
+            Err(error) => tracing::warn!(%error, "could not prepare Vita wait notice"),
+        }
+    }
+
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    fn show_page_notice(&mut self, game: &Game, page: wait_notice::Page) {
+        if let Some(display) = &self.wait_display {
+            self.wait_pages.show_once(page, || {
+                display.show(game.vita_display_canvas(), wait_notice::Message::Page, game.assets.language())
+            });
         }
     }
 
@@ -1351,8 +1404,10 @@ impl Ui {
     fn write_record(&mut self, game: &mut Game, slot: usize, data: &SaveData) -> anyhow::Result<()> {
         self.put_record(game, slot, data)?;
         game.store_system(&mut self.file);
-        self.file.store()?;
-        Ok(())
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        return self.store_with_notice(game, wait_notice::Message::Save);
+        #[cfg(not(all(target_os = "vita", feature = "tsukihime")))]
+        self.file.store()
     }
 
     /// The record into the in-memory save file only (the auto save's shift included).
@@ -2987,6 +3042,8 @@ impl Ui {
 
     /// `open_flow` with the gallery's node (cGalleryMenu + 56, off_AE0288[1] on the way back from a replay).
     fn open_flow_at(&mut self, game: &mut Game, gallery: bool, node: i32) {
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        self.show_page_notice(game, wait_notice::Page::Flowchart);
         if self.sysmes.is_empty() {
             self.sysmes = game.assets.sysmes();
         }
@@ -4146,6 +4203,8 @@ impl Ui {
             Screen::Game if crate::assets::witch() => self.wm_open(game, r),
             Screen::Witch => self.w.inp.pressed |= witch::pad_bit(Pad::B),
             Screen::Game => {
+                #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+                self.show_page_notice(game, wait_notice::Page::Menu);
                 if self.sysmes.is_empty() {
                     self.sysmes = game.assets.sysmes();
                 }
@@ -4878,6 +4937,8 @@ impl Ui {
             // sub_4CEA0 cases 0 / 1: sound 2 while saving is off (F025, sub_47B10)
             Action::OpenLoad | Action::OpenSave if self.screen == Screen::Menu && game.var("F025") != 0 => self.snd(game, 2),
             Action::OpenLoad => {
+                #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+                self.show_page_notice(game, wait_notice::Page::Loads);
                 self.refresh_slots(game);
                 // title case 2 / system menu tab 1 (sub_4CEA0; sound 2 while saving is disabled, sub_47B10); WoH's
                 // title case 2 sound 0
@@ -4893,6 +4954,8 @@ impl Ui {
                 let ok = game.can_save() || game.in_choice();
                 self.snd(game, if ok { 1 } else { 2 });
                 if ok {
+                    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+                    self.show_page_notice(game, wait_notice::Page::Saves);
                     self.refresh_slots(game);
                     self.push(Screen::SaveLoad { save: true, scroll: 0 });
                     // sub_50E00 zeroes the scroll and cursor (qword_F1F44C) on every open: the cursor starts
@@ -4901,6 +4964,8 @@ impl Ui {
                 }
             }
             Action::OpenConfig => {
+                #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+                self.show_page_notice(game, wait_notice::Page::Config);
                 // title case 3 / system menu tab 2: system sound 1 (WoH's title case 3: 0)
                 self.snd(game, if crate::assets::witch() && self.screen == Screen::Title { 0 } else { 1 });
                 // sub_2B680: the backdrop fades in with the config (sub_49630(0, 0.024))
@@ -5565,7 +5630,16 @@ impl Ui {
         let order = self.save_list(true);
         match self.write_record(game, slot, &data) {
             Ok(()) => {
-                // the write is done at once here, so state 8 closes the popup (with sound 1) at its 30 frames
+                #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+                if self.wait_display.is_some() {
+                    // The waiting frame has already done its job. Do not report
+                    // "Saving…" or hold the save list after the commit finishes.
+                    self.snd(game, 1);
+                    self.save_pending = Some(slot);
+                    self.save_refresh(game);
+                    return;
+                }
+                // Fallback/desktop retains the original held popup and list timing.
                 self.popup_held(game, 183, 30.0);
                 self.save_wait = Some(0.0);
                 self.save_pending = Some(slot);
@@ -5592,7 +5666,11 @@ impl Ui {
         self.save_cool = 180;
         self.file.delete_record(slot);
         self.file.update_continue();
-        match self.file.store() {
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        let result = self.store_with_notice(game, wait_notice::Message::Save);
+        #[cfg(not(all(target_os = "vita", feature = "tsukihime")))]
+        let result = self.file.store();
+        match result {
             Ok(()) => self.delete_wait = Some(0.0),
             Err(e) => {
                 tracing::warn!("deleting save {slot}: {e:#}");
@@ -5770,8 +5848,21 @@ impl Ui {
 
     /// Read record `slot` into the game (sub_82330); false when it is missing or unreadable.
     fn restore_slot(&mut self, game: &mut Game, r: &Renderer, slot: usize) -> bool {
-        let Some(data) = self.file.record(slot).and_then(|rec| game.decode_record(rec)) else { return false };
-        game.restore(r, &data)
+        let restore = |game: &mut Game| {
+            let Some(data) = self.file.record(slot).and_then(|rec| game.decode_record(rec)) else { return false };
+            game.restore(r, &data)
+        };
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        let loaded = wait_notice::before(&mut *game, |game| {
+            if let Some(display) = &self.wait_display {
+                display.show(game.vita_display_canvas(), wait_notice::Message::Load, game.assets.language());
+            }
+        }, restore);
+        #[cfg(not(all(target_os = "vita", feature = "tsukihime")))]
+        let loaded = restore(game);
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        if !loaded { self.popup(game, 190, 480.0); }
+        loaded
     }
 
     /// Show the loaded game: every menu and the backdrop gone at once.
