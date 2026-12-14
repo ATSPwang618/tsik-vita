@@ -87,37 +87,48 @@ pub(super) fn before<S, T>(state: S, present: impl FnOnce(&S), work: impl FnOnce
 mod vita {
     use super::{Message, TEXT};
     use crate::text::FontAtlas;
-    use knife_render::{Quad, RenderTarget, Renderer, VitaWaitScreen};
+    use knife_render::{Quad, RenderTarget, Renderer, VITA_WAIT_COLUMNS, VitaWaitScreen};
 
-    // One strip of small cards in 1:1 native pixels, not fullscreen textures.
-    const WIDTH: u32 = 448;
-    const ROW: u32 = 88;
-    const BG: [f32; 4] = [8.0 / 255.0, 14.0 / 255.0, 25.0 / 255.0, 1.0];
-    const WHITE: [f32; 4] = [0.95, 0.97, 1.0, 1.0];
-    const BLUE: [f32; 4] = [0.68, 0.81, 0.95, 1.0];
+    const WHITE: [f32; 4] = [1.0; 4];
+    const SECONDARY: [f32; 4] = [0.82, 0.85, 0.91, 1.0];
 
     pub(in crate::ui) struct Display(VitaWaitScreen);
 
     impl Display {
-        pub(in crate::ui) fn new(r: &mut Renderer, font: &mut FontAtlas) -> anyhow::Result<Self> {
-            let rows = TEXT.len() as u32;
-            let atlas = r.try_create_target(WIDTH, ROW * rows, "wait screen captions")?;
+        pub(in crate::ui) fn new(
+            r: &mut Renderer,
+            font: &mut FontAtlas,
+            [width, height]: [u32; 2],
+            window: &Quad,
+            backdrop: &[Quad],
+        ) -> anyhow::Result<Self> {
+            let count = TEXT.len() as u32;
+            let rows = count.div_ceil(VITA_WAIT_COLUMNS);
+            // Native-sized copies of the original dialog_win, including its alpha and frame art.
+            let atlas = r.try_create_target(
+                width * VITA_WAIT_COLUMNS,
+                height * rows,
+                "original wait dialogs",
+            )?;
+            let dim = r.try_create_target(480, 270, "original wait backdrop")?;
             let mut quads = Vec::new();
             for (i, &(heading, caption)) in TEXT.iter().enumerate() {
-                let y = i as f32 * ROW as f32;
-                // The cool-blue rule frames the message without competing with it.
-                quads.push(Quad::rect(
-                    r.white.clone(),
-                    [WIDTH as f32 / 2.0 - 36.0, y + 4.0, 72.0, 1.0],
-                    BLUE,
-                ));
+                let x = (i as u32 % VITA_WAIT_COLUMNS * width) as f32;
+                let y = (i as u32 / VITA_WAIT_COLUMNS * height) as f32;
+                let mut skin = window.clone();
+                for p in &mut skin.pos {
+                    p[0] += x;
+                    p[1] += y;
+                }
+                quads.push(skin);
                 for (text, size, spacing, baseline, color) in [
-                    (heading, [37.0, 40.0], 1.0, 44.0, WHITE),
-                    (caption, [19.0, 22.0], 1.0, 74.0, BLUE),
+                    // Same font proportions as the confirmation dialog, at native scale.
+                    (heading, [18.0, 21.0], 2.0, 77.0, WHITE),
+                    (caption, [14.0, 16.0], 1.5, 133.0, SECONDARY),
                 ] {
                     let measured = font.measure_slot(text, size, spacing);
                     anyhow::ensure!(
-                        measured <= WIDTH as f32 - 16.0,
+                        measured <= width as f32 - 32.0,
                         "wait caption too wide: {text}"
                     );
                     let start = quads.len();
@@ -127,7 +138,7 @@ mod vita {
                         text,
                         size,
                         spacing,
-                        [(WIDTH as f32 - measured) * 0.5, y + baseline],
+                        [x + (width as f32 - measured) * 0.5, y + baseline],
                         color,
                     );
                     anyhow::ensure!(
@@ -136,10 +147,9 @@ mod vita {
                     );
                 }
             }
-            let mut encoder = r.encoder();
-            r.try_draw(&mut encoder, &atlas, Some(BG), &quads)?;
-            r.vita_submit_preview(encoder)?;
-            Ok(Self(r.vita_wait_screen(&atlas, rows)?))
+            r.vita_bake_wait_art(&dim, backdrop)?;
+            r.vita_bake_wait_art(&atlas, &quads)?;
+            Ok(Self(r.vita_wait_screen(&dim, &atlas, count)?))
         }
 
         pub(in crate::ui) fn show(

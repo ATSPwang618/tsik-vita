@@ -1542,30 +1542,30 @@ int32_t kv_gxm_present_canvas(KvGxm *g, const KvGxmTexture *canvas) {
     kv_perf_end(KV_PERF_PRESENT_TOTAL, started, 0, result < 0);
     return result;
 }
-/* Dim the previous frame outside the wait card. Restore its original color
-   under the card so the requested opacity applies independently of the scene tint. */
+/* Replay the retained canvas with the original confirmation backdrop and
+   pre-baked dialog. Both art layers use premultiplied source-over. */
 int32_t kv_gxm_present_wait_screen(KvGxm *g, const KvGxmTexture *canvas,
-    const KvGxmTexture *captions, const float rect[4], const float uv[4]) {
-    if (!active(g) || g->scene_open || !texture_owned(g, canvas) || !texture_owned(g, captions)
-        || canvas->bpp != 4 || captions->bpp != 4 || !rect || !uv) return KV_STATE;
-    /* Reject the logical-canvas coordinates that silently clipped the old notice. */
+    const KvGxmTexture *backdrop, const KvGxmTexture *captions, const float rect[4], const float uv[4]) {
+    if (!active(g) || g->scene_open || !texture_owned(g, canvas) || !texture_owned(g, backdrop)
+        || !texture_owned(g, captions) || canvas->bpp != 4 || backdrop->bpp != 4
+        || captions->bpp != 4 || !rect || !uv) return KV_STATE;
     for (uint32_t i = 0; i < 4; ++i) {
         if (!isfinite(rect[i]) || !isfinite(uv[i])) return KV_BAD_ARGUMENT;
     }
     if (rect[0] < 0 || rect[1] < 0 || rect[2] <= 0 || rect[3] <= 0
         || rect[0] + rect[2] > WIDTH || rect[1] + rect[3] > CONTENT_H) return KV_BAD_ARGUMENT;
-    CHECK(g, effects_ensure(g));
-    CHECK(g, kv_gxm_begin_batch(g, 4, 0)); /* Clear, dimmed base, untinted inset, card. */
-    const KvGxmTexture *reads[2] = {canvas, captions};
-    CHECK(g, kv_gxm_scene_plan(g, NULL, reads, 2, KV_SCENE_PRESENT));
+    SceGxmFragmentProgram *premult = NULL;
+    CHECK(g, quad_program(g, 2, &premult));
+    CHECK(g, kv_gxm_begin_batch(g, 4, 0)); /* Clear, base, original dim, original dialog. */
+    const KvGxmTexture *reads[3] = {canvas, backdrop, captions};
+    CHECK(g, kv_gxm_scene_plan(g, NULL, reads, 3, KV_SCENE_PRESENT));
     CHECK(g, kv_gxm_begin(g, (float[]){0,0,0,1}));
-    const float inset_uv[4] = {rect[0] / WIDTH, rect[1] / CONTENT_H,
-        (rect[0] + rect[2]) / WIDTH, (rect[1] + rect[3]) / CONTENT_H};
-    const float retained = 0.20f;
-    int result = kv_gxm_draw_quad(g, canvas, (float[]){0,0,WIDTH,CONTENT_H},
-        (float[]){0,0,1,1}, (float[]){retained,retained,retained,1}, 0);
-    if (result >= 0) result = kv_gxm_draw_quad(g, canvas, rect, inset_uv, (float[]){1,1,1,1}, 0);
-    if (result >= 0) result = kv_gxm_draw_quad(g, captions, rect, uv, (float[]){1,1,1,0.80f}, 1);
+    const float full[4] = {0,0,WIDTH,CONTENT_H};
+    const float full_uv[4] = {0,0,1,1};
+    const float white[4] = {1,1,1,1};
+    int result = kv_gxm_draw_quad(g, canvas, full, full_uv, white, 0);
+    if (result >= 0) result = kv_gxm_draw_quad(g, backdrop, full, full_uv, white, 2);
+    if (result >= 0) result = kv_gxm_draw_quad(g, captions, rect, uv, white, 2);
     if (result >= 0) result = kv_gxm_present(g);
     if (result >= 0 && async_submission(g)) result = perf_display_finish();
     if (result < 0) { g->closing = 1; return fail(g, "wait notice display pass", result); }

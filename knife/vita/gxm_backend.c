@@ -204,7 +204,7 @@ struct KvGxm {
     SceGxmShaderPatcher *patcher;
     SceGxmShaderPatcherId vertex_id, fragment_id;
     SceGxmVertexProgram *vertex_program;
-    SceGxmFragmentProgram *opaque_program, *alpha_program;
+    SceGxmFragmentProgram *opaque_program, *alpha_program, *premult_program;
     SceGxmColorSurface surfaces[BUFFERS];
     SceGxmDepthStencilSurface depth;
     SceGxmSyncObject *sync[BUFFERS];
@@ -287,11 +287,13 @@ static int texture_owned(const KvGxm *g, const KvGxmTexture *texture) {
    Display and offscreen surfaces share this contract; no gamma conversion. */
 static uint32_t output_mode(const KvGxm *g) { (void)g; return 0; }
 static int quad_program(KvGxm *g, uint32_t alpha, SceGxmFragmentProgram **out) {
-    SceGxmFragmentProgram **cached = alpha ? &g->alpha_program : &g->opaque_program;
+    SceGxmFragmentProgram **cached = alpha == 2 ? &g->premult_program
+        : alpha == 1 ? &g->alpha_program : &g->opaque_program;
     if (!*cached) {
         const SceGxmBlendInfo blend = { .colorMask = SCE_GXM_COLOR_MASK_ALL,
             .colorFunc = SCE_GXM_BLEND_FUNC_ADD, .alphaFunc = SCE_GXM_BLEND_FUNC_ADD,
-            .colorSrc = SCE_GXM_BLEND_FACTOR_SRC_ALPHA, .colorDst = SCE_GXM_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+            .colorSrc = alpha == 2 ? SCE_GXM_BLEND_FACTOR_ONE : SCE_GXM_BLEND_FACTOR_SRC_ALPHA,
+            .colorDst = SCE_GXM_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
             .alphaSrc = SCE_GXM_BLEND_FACTOR_ONE, .alphaDst = SCE_GXM_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA };
         CHECK(g, sceGxmShaderPatcherCreateFragmentProgram(g->patcher, g->fragment_id,
             SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4, SCE_GXM_MULTISAMPLE_NONE, alpha ? &blend : NULL,
@@ -703,7 +705,7 @@ int32_t kv_gxm_begin(KvGxm *g, const float clear[4]) {
 }
 static int32_t draw_quad_inner(KvGxm *g, const KvGxmTexture *t, const float rect[4],
     const float uv[4], const float color[4], uint32_t alpha) {
-    if (!active(g) || !g->scene_open || !rect || !uv || !color || alpha > 1) return KV_STATE;
+    if (!active(g) || !g->scene_open || !rect || !uv || !color || alpha > 2) return KV_STATE;
     if (!(kv_render_options() & KV_OPT_BATCH_ARENA) && g->quads >= MAX_QUADS)
         return fail(g, "per-frame vertex arena", KV_BUDGET);
     if (!t) t = g->white;
@@ -958,6 +960,7 @@ int32_t kv_gxm_destroy(KvGxm *g) {
     TRACE("destroy: textures released");
     CHECK(g, effects_destroy(g));
     kv_runtime_shader_shutdown();
+    if (g->premult_program) { CHECK(g, sceGxmShaderPatcherReleaseFragmentProgram(g->patcher, g->premult_program)); g->premult_program = NULL; }
     if (g->alpha_program) { CHECK(g, sceGxmShaderPatcherReleaseFragmentProgram(g->patcher, g->alpha_program)); g->alpha_program = NULL; }
     if (g->opaque_program) { CHECK(g, sceGxmShaderPatcherReleaseFragmentProgram(g->patcher, g->opaque_program)); g->opaque_program = NULL; }
     if (g->vertex_program) { CHECK(g, sceGxmShaderPatcherReleaseVertexProgram(g->patcher, g->vertex_program)); g->vertex_program = NULL; }

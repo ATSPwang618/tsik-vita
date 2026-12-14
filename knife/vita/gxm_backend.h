@@ -91,7 +91,7 @@ int32_t kv_gxm_draw_effect(KvGxm *g, const KvEffectVertex *vertices, uint32_t co
 int32_t kv_gxm_copy_texture(KvGxm *g, const KvGxmTexture *source, KvGxmTexture *destination);
 int32_t kv_gxm_present_canvas(KvGxm *g, const KvGxmTexture *canvas);
 int32_t kv_gxm_present_wait_screen(KvGxm *g, const KvGxmTexture *canvas,
-    const KvGxmTexture *captions, const float rect[4], const float uv[4]);
+    const KvGxmTexture *backdrop, const KvGxmTexture *captions, const float rect[4], const float uv[4]);
 int32_t kv_gxm_timing(KvGxm *g, KvGxmTiming *out);
 int32_t kv_gxm_texture_read(KvGxm *g, const KvGxmTexture *texture, uint8_t *data, uint32_t capacity);
 /* Call once before a recorded batch, while no scene is open. Counts include

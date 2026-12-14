@@ -2912,12 +2912,26 @@ impl Renderer {
         }
     }
 
-    /// Keep only the pre-baked cards. The current game canvas is borrowed at presentation time.
+    /// Bake simple dialog art with premultiplied RGB and correct alpha coverage.
     #[cfg(all(target_os = "vita", feature = "assets-540p"))]
-    pub fn vita_wait_screen(&self, captions: &RenderTarget, rows: u32) -> Result<VitaWaitScreen> {
+    pub fn vita_bake_wait_art(&mut self, target: &RenderTarget, quads: &[Quad]) -> Result<()> {
+        ensure!(quads.iter().all(|q| matches!(q.shade, Shade::Sprite | Shade::Text)
+            && q.blend == Blend::Alpha && q.rule.is_none() && !q.masked), "unexpected wait art material");
+        let mut encoder = self.encoder();
+        self.try_draw(&mut encoder, target, Some([0.0; 4]), quads)?;
+        for command in &mut encoder.commands {
+            if let Command::Draw { blend, .. } = command { *blend = EffectBlend::CoverageOver; }
+        }
+        self.vita_submit_preview(encoder)
+    }
+
+    /// Keep the pre-baked modal art. The current game canvas is borrowed at presentation time.
+    #[cfg(all(target_os = "vita", feature = "assets-540p"))]
+    pub fn vita_wait_screen(&self, backdrop: &RenderTarget, captions: &RenderTarget, count: u32) -> Result<VitaWaitScreen> {
+        self.check_target(backdrop)?;
         self.check_target(captions)?;
-        ensure!(wait_screen::region(captions.tex.physical_size(), 0, rows).is_some(), "invalid wait caption atlas");
-        Ok(VitaWaitScreen { device: self.device.clone(), captions: captions.tex.clone(), rows })
+        ensure!(wait_screen::region(captions.tex.physical_size(), 0, count).is_some(), "invalid wait caption atlas");
+        Ok(VitaWaitScreen { device: self.device.clone(), backdrop: backdrop.tex.clone(), captions: captions.tex.clone(), count })
     }
 
     /// Submit pending draws and run the native letterboxed output blit.
@@ -3487,23 +3501,28 @@ fn execute(device: &Device, commands: &[Command]) -> Result<()> {
 #[path = "wait_screen.rs"]
 mod wait_screen;
 
+#[cfg(all(target_os = "vita", feature = "assets-540p"))]
+pub const VITA_WAIT_COLUMNS: u32 = wait_screen::COLUMNS;
+
 /// A centered wait overlay, presented without running the asset-dependent game renderer.
 #[cfg(all(target_os = "vita", feature = "assets-540p"))]
 pub struct VitaWaitScreen {
     device: Rc<Device>,
+    backdrop: TexRef,
     captions: TexRef,
-    rows: u32,
+    count: u32,
 }
 
 #[cfg(all(target_os = "vita", feature = "assets-540p"))]
 impl VitaWaitScreen {
     pub fn show(&self, canvas: &RenderTarget, row: u32) -> Result<()> {
         ensure!(Rc::ptr_eq(&self.device, &canvas.tex.native.device), "wait canvas belongs to another renderer");
-        let (rect, uv) = wait_screen::region(self.captions.physical_size(), row, self.rows)
+        let (rect, uv) = wait_screen::region(self.captions.physical_size(), row, self.count)
             .context("invalid native wait screen region")?;
         let canvas = canvas.tex.native.resident_id()?;
         let captions = self.captions.native.resident_id()?;
-        self.device.call(|g| g.present_wait_screen(&canvas, &captions, rect, uv))
+        let backdrop = self.backdrop.native.resident_id()?;
+        self.device.call(|g| g.present_wait_screen(&canvas, &backdrop, &captions, rect, uv))
     }
 }
 

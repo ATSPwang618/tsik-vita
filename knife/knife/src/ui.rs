@@ -36,6 +36,8 @@ pub fn witch_title_bgm(game: &crate::game::Game) -> i32 {
 
 const W: f32 = CANVAS_W as f32;
 const H: f32 = CANVAS_H as f32;
+const DIALOG_WIN_SIZE: [u32; 2] = [824, 416];
+const CONFIRM_BACKDROP_ALPHA: f32 = 0.75;
 const SLOTS_PER_PAGE: usize = 4;
 /// Baseline of a text slot in the shared system font, as a ratio of the glyph height below the slot's y:
 /// Switch (music panel title, credits, time and volume at 29.87 / 24.89 px glyphs, the help balloon at
@@ -1343,11 +1345,21 @@ impl Ui {
 
     #[cfg(all(target_os = "vita", feature = "tsukihime"))]
     pub(crate) fn init_wait_notice(&mut self, r: &mut Renderer) {
+        let [width, height] = [DIALOG_WIN_SIZE[0] / 2, DIALOG_WIN_SIZE[1] / 2];
+        let mut window = Vec::new();
+        let mut backdrop = Vec::new();
+        if !self.sprite(&mut window, "dialog_win", [0.0, 0.0, width as f32, height as f32], None)
+            || !self.sprite_c(&mut backdrop, "dialog_BG", [0.0, 0.0, 480.0, 270.0], None,
+                CONFIRM_BACKDROP_ALPHA, Blend::Alpha)
+        {
+            tracing::warn!("could not prepare Vita wait notice: original dialog art unavailable");
+            return;
+        }
         let Some(font) = self.font_sys.as_mut() else {
             tracing::warn!("could not prepare Vita wait notice: system font unavailable");
             return;
         };
-        let result = wait_notice::Display::new(r, font);
+        let result = wait_notice::Display::new(r, font, [width, height], &window[0], &backdrop);
         match result {
             Ok(display) => self.wait_display = Some(display),
             Err(error) => tracing::warn!(%error, "could not prepare Vita wait notice"),
@@ -6941,7 +6953,7 @@ impl Ui {
 
     /// dialog_win at alpha `t`, scaled by `k` about the centre.
     fn draw_dialog_win(&self, out: &mut Vec<Quad>, t: f32, k: f32) {
-        let (w, h) = (824.0 * k, 416.0 * k);
+        let (w, h) = (DIALOG_WIN_SIZE[0] as f32 * k, DIALOG_WIN_SIZE[1] as f32 * k);
         self.sprite_c(out, "dialog_win", [(W - w) / 2.0, (H - h) / 2.0, w, h], None, t, Blend::Alpha);
     }
 
@@ -6954,7 +6966,7 @@ impl Ui {
             self.sysmes = game.assets.sysmes();
         }
         self.sprite_c(out, "dialog_BG", [0.0, 0.0, W, H], None, a, Blend::Alpha);
-        let (w, h) = (824.0 * k, 416.0 * k);
+        let (w, h) = (DIALOG_WIN_SIZE[0] as f32 * k, DIALOG_WIN_SIZE[1] as f32 * k);
         self.sprite_c(out, "dialog_win", [(W - w) / 2.0, (H - h) / 2.0, w, h], None, a, Blend::Alpha);
         let msg = self.sysmes.get(msg).cloned().unwrap_or_default();
         // text slot 20 (sub_AB4D0 scale 0.37 k x 0.46044 k, spacing 0 + 4 / 0 + 14 px, sub_A7790)
@@ -7647,7 +7659,7 @@ impl Ui {
                 // (1 + (1 - t) * 0.2)^2, alpha t), then the message (y 184 of 448) and the buttons
                 self.draw_under(game, r, out);
                 let t = self.dlg_t;
-                self.sprite_c(out, "dialog_BG", [0.0, 0.0, W, H], None, t * 0.75, Blend::Alpha);
+                self.sprite_c(out, "dialog_BG", [0.0, 0.0, W, H], None, t * CONFIRM_BACKDROP_ALPHA, Blend::Alpha);
                 self.draw_dialog_win(out, t, (1.0 + (1.0 - t) * 0.2).powi(2));
                 if t >= 1.0 {
                     let msg = self.sysmes.get(c.message().0).cloned().unwrap_or_default();
@@ -7711,7 +7723,7 @@ impl Ui {
             && let Some(o) = self.dlg_out.filter(|o| o.hold <= 0.0)
         {
             let d = (1.0 - o.t) * 0.2;
-            self.sprite_c(out, "dialog_BG", [0.0, 0.0, W, H], None, o.t * 0.75, Blend::Alpha);
+            self.sprite_c(out, "dialog_BG", [0.0, 0.0, W, H], None, o.t * CONFIRM_BACKDROP_ALPHA, Blend::Alpha);
             self.draw_dialog_win(out, o.t, (if o.yes { 1.0 - d } else { 1.0 + d }).powi(2));
         }
         // sub_48540: message popup, dialog_win with the text at y 214 of 448
