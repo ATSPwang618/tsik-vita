@@ -7,7 +7,7 @@ use std::{io::{self, Read, Seek, SeekFrom}, path::{Path, PathBuf}, sync::OnceLoc
 mod native;
 
 #[cfg(target_os = "vita")]
-pub(crate) use native::NativeFile as PhysicalFile;
+pub(crate) use native::{NativeFile as PhysicalFile, read_asset_range};
 #[cfg(not(target_os = "vita"))]
 pub(crate) use std::fs::File as PhysicalFile;
 

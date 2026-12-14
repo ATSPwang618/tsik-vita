@@ -8,13 +8,15 @@
 use std::{
     borrow::Cow,
     collections::HashMap,
-    io::{Cursor, Read, Seek, SeekFrom},
-    path::Path,
+    io::{Cursor, Read},
+    path::{Path, PathBuf},
     sync::Mutex,
 };
 
 use knife_perf::{Metric, Scope};
 use crate::file_io::{ReadFile as File, file_len};
+#[cfg(not(target_os = "vita"))]
+use std::io::{Seek, SeekFrom};
 
 use anyhow::{Context, Result, ensure};
 use flate2::bufread::{GzDecoder, ZlibDecoder};
@@ -59,18 +61,50 @@ impl Default for ArchiveLimits {
 enum Storage {
     #[cfg(not(target_os = "vita"))]
     Mapped(Mmap),
-    File(Mutex<File>),
-    Volumes(Vec<Mutex<File>>),
+    File(ArchiveFile),
+    Volumes(Vec<ArchiveFile>),
+}
+
+struct ArchiveFile {
+    file: Mutex<File>,
+    #[cfg(target_os = "vita")]
+    path: PathBuf,
+    #[cfg(target_os = "vita")]
+    len: u64,
+}
+
+impl ArchiveFile {
+    fn new(file: File, path: PathBuf, len: u64) -> Self {
+        #[cfg(not(target_os = "vita"))]
+        let _ = (path, len);
+        Self {
+            file: Mutex::new(file),
+            #[cfg(target_os = "vita")]
+            path,
+            #[cfg(target_os = "vita")]
+            len,
+        }
+    }
 }
 
 impl Storage {
-    fn read_at(file: &Mutex<File>, start: u64, dst: &mut [u8]) -> Result<()> {
+    fn read_at(source: &ArchiveFile, start: u64, dst: &mut [u8]) -> Result<()> {
         let lock_wait = Scope::new(Metric::ArchiveLock);
-        let mut file = file.lock().map_err(|_| anyhow::anyhow!("archive file lock poisoned"))?;
+        let mut file = source.file.lock().map_err(|_| anyhow::anyhow!("archive file lock poisoned"))?;
         lock_wait.finish(0, 0);
         let started = std::time::Instant::now();
-        file.seek(SeekFrom::Start(start)).context("seeking archive entry")?;
-        file.read_exact(dst).context("short archive read")?;
+        #[cfg(target_os = "vita")]
+        crate::file_io::read_asset_range(&mut *file, &source.path, start, dst, || {
+            let mut reopened = File::open(&source.path)?;
+            let len = file_len(&mut reopened)?;
+            ensure!(len == source.len, "reopened archive length changed: expected {}, got {len}", source.len);
+            Ok(reopened)
+        })?;
+        #[cfg(not(target_os = "vita"))]
+        {
+            file.seek(SeekFrom::Start(start)).context("seeking archive entry")?;
+            file.read_exact(dst).context("short archive read")?;
+        }
         crate::io_metrics::record_card_read(started.elapsed().as_micros() as u64, dst.len() as u64);
         Ok(())
     }
@@ -178,21 +212,22 @@ impl Archive {
         let hed = crate::file_io::read(dir.join(format!("{base}.hed")))
             .with_context(|| format!("reading {base}.hed"))?;
         let nam = crate::file_io::read(dir.join(format!("{base}.nam"))).ok();
-        let mut file = File::open(dir.join(format!("{base}.mrg")))
-            .with_context(|| format!("opening {base}.mrg"))?;
+        let path = dir.join(format!("{base}.mrg"));
+        let mut file = File::open(&path).with_context(|| format!("opening {base}.mrg"))?;
         let mut mrg_len = file_len(&mut file)
             .with_context(|| format!("64-bit length {base}.mrg"))?;
-        let next_volume = |index| File::open(dir.join(format!("{base}.mrg.{index:03}")));
+        let volume_path = |index| dir.join(format!("{base}.mrg.{index:03}"));
+        let next_volume = |index| File::open(volume_path(index));
         let mrg = match next_volume(1) {
             Ok(second) => {
                 ensure!(mrg_len == VOLUME_BYTES, "nonfinal archive volume must fill its seek span");
-                let mut volumes = vec![Mutex::new(file)];
+                let mut volumes = vec![ArchiveFile::new(file, path, mrg_len)];
                 let mut current = second;
                 loop {
                     let len = file_len(&mut current)?;
                     ensure!(len > 0 && len <= VOLUME_BYTES, "invalid archive volume length");
                     mrg_len = mrg_len.checked_add(len).context("archive volume length overflow")?;
-                    volumes.push(Mutex::new(current));
+                    volumes.push(ArchiveFile::new(current, volume_path(volumes.len()), len));
                     match next_volume(volumes.len()) {
                         Ok(next) => {
                             ensure!(len == VOLUME_BYTES && volumes.len() < 128,
@@ -210,9 +245,9 @@ impl Archive {
                 if let Some(physical) = file.physical().filter(|_| _mapped) {
                     // SAFETY: the game files are read-only inputs, never modified while mapped.
                     Storage::Mapped(unsafe { Mmap::map(physical)? })
-                } else { Storage::File(Mutex::new(file)) }
+                } else { Storage::File(ArchiveFile::new(file, path, mrg_len)) }
                 #[cfg(target_os = "vita")]
-                Storage::File(Mutex::new(file))
+                Storage::File(ArchiveFile::new(file, path, mrg_len))
             }
             Err(error) => return Err(error).context("opening archive volume"),
         };
