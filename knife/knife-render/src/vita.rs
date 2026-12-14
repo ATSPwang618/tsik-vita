@@ -2912,13 +2912,15 @@ impl Renderer {
         }
     }
 
-    /// Submit pending draws and run the native letterboxed output blit.
+    /// Keep only the pre-baked caption sheet; the loading screen never samples the game canvas.
     #[cfg(all(target_os = "vita", feature = "assets-540p"))]
-    pub fn vita_wait_overlay(&self, panel: &RenderTarget) -> Result<VitaWaitOverlay> {
-        self.check_target(panel)?;
-        Ok(VitaWaitOverlay { device: self.device.clone(), panel: panel.tex.clone() })
+    pub fn vita_wait_screen(&self, captions: &RenderTarget, rows: u32, background: [f32; 4]) -> Result<VitaWaitScreen> {
+        self.check_target(captions)?;
+        ensure!(wait_screen::region(captions.tex.physical_size(), 0, rows).is_some(), "invalid wait caption atlas");
+        Ok(VitaWaitScreen { device: self.device.clone(), captions: captions.tex.clone(), rows, background })
     }
 
+    /// Submit pending draws and run the native letterboxed output blit.
     pub fn present(&mut self, encoder: CommandEncoder, canvas: &RenderTarget) {
         self.try_present(encoder, canvas)
             .expect("submitting Vita frame");
@@ -3481,20 +3483,26 @@ fn execute(device: &Device, commands: &[Command]) -> Result<()> {
     })
 }
 
-/// Holds the two resident surfaces used to show the wait notice without recording a game frame.
+#[cfg(any(test, all(target_os = "vita", feature = "assets-540p")))]
+#[path = "wait_screen.rs"]
+mod wait_screen;
+
+/// An opaque loading screen, presented without running the asset-dependent game renderer.
 #[cfg(all(target_os = "vita", feature = "assets-540p"))]
-pub struct VitaWaitOverlay {
+pub struct VitaWaitScreen {
     device: Rc<Device>,
-    panel: TexRef,
+    captions: TexRef,
+    rows: u32,
+    background: [f32; 4],
 }
 
 #[cfg(all(target_os = "vita", feature = "assets-540p"))]
-impl VitaWaitOverlay {
-    pub fn show(&self, canvas: &RenderTarget, rect: [f32; 4], uv: [f32; 4]) -> Result<()> {
-        ensure!(Rc::ptr_eq(&self.device, &canvas.tex.native.device), "wait canvas belongs to another renderer");
-        let canvas = canvas.tex.native.resident_id()?;
-        let panel = self.panel.native.resident_id()?;
-        self.device.call(|g| g.present_wait_overlay(&canvas, &panel, rect, uv))
+impl VitaWaitScreen {
+    pub fn show(&self, row: u32) -> Result<()> {
+        let (rect, uv) = wait_screen::region(self.captions.physical_size(), row, self.rows)
+            .context("invalid native wait screen region")?;
+        let captions = self.captions.native.resident_id()?;
+        self.device.call(|g| g.present_wait_screen(&captions, rect, uv, self.background))
     }
 }
 

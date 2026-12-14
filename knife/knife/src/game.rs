@@ -1457,10 +1457,6 @@ impl Game {
         )
     }
 
-    /// Use the current retained canvas; its GPU allocation rotates between frames.
-    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
-    pub(crate) fn vita_display_canvas(&self) -> &RenderTarget { &self.canvas }
-
     /// Finite DEV observation after submission. CPU readback is an opt-in
     /// experiment: a runtime may keep rendered pixels outside CPU backing.
     #[cfg(target_os = "vita")]

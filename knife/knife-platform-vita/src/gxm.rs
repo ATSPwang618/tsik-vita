@@ -33,8 +33,8 @@ unsafe extern "C" {
         shader: u32, blend: u32, textures: *const *const c_void, params: *const f32) -> i32;
     fn kv_gxm_copy_texture(g: *mut c_void, source: *const c_void, destination: *mut c_void) -> i32;
     fn kv_gxm_present_canvas(g: *mut c_void, canvas: *const c_void) -> i32;
-    fn kv_gxm_present_wait_overlay(g: *mut c_void, canvas: *const c_void, panel: *const c_void,
-        rect: *const f32, uv: *const f32) -> i32;
+    fn kv_gxm_present_wait_screen(g: *mut c_void, captions: *const c_void,
+        rect: *const f32, uv: *const f32, background: *const f32) -> i32;
     fn kv_gxm_texture_read(g: *mut c_void, texture: *const c_void, data: *mut u8, capacity: u32) -> i32;
     fn kv_gxm_begin_batch(g: *mut c_void, basic_quads: u32, effect_vertices: u32) -> i32;
     fn kv_gxm_scene_plan(g: *mut c_void, target: *mut c_void,
@@ -543,12 +543,12 @@ impl Gxm {
         if status < 0 { self.closing = true; }
         self.check(status)
     }
-    pub fn present_wait_overlay(&mut self, canvas: &TextureId, panel: &TextureId,
-        rect: [f32; 4], uv: [f32; 4]) -> Result<(), String> {
-        let (canvas, panel) = (self.texture(canvas)?, self.texture(panel)?);
-        // SAFETY: both checked texture slots and the fixed-size arrays are live for the whole call.
-        let status = unsafe { kv_gxm_present_wait_overlay(self.raw()?, canvas.as_ptr(), panel.as_ptr(),
-            rect.as_ptr(), uv.as_ptr()) };
+    pub fn present_wait_screen(&mut self, captions: &TextureId, rect: [f32; 4],
+        uv: [f32; 4], background: [f32; 4]) -> Result<(), String> {
+        let captions = self.texture(captions)?;
+        // SAFETY: the checked texture slot and fixed-size arrays are live for the whole call.
+        let status = unsafe { kv_gxm_present_wait_screen(self.raw()?, captions.as_ptr(),
+            rect.as_ptr(), uv.as_ptr(), background.as_ptr()) };
         self.check(status)
     }
 
