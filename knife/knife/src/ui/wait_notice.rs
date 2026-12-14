@@ -1,27 +1,44 @@
-//! Pre-baked fullscreen waiting captions for Tsukihime on Vita.
+//! Pre-baked waiting cards composited over the retained Tsukihime frame on Vita.
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Message {
     Save,
     Load,
-    Settings,
+    ConfigPage,
     Page,
+    Busy,
 }
 
-const TEXT: [(&str, &str); 8] = [
+const TEXT: [(&str, &str); 10] = [
     ("セーブ中", "ゲームを終了しないでください"),
     ("ロード中", "しばらくお待ちください"),
-    ("設定を保存中", "ゲームを終了しないでください"),
+    ("設定画面の切り替え中", "しばらくお待ちください"),
     ("読み込み中", "しばらくお待ちください"),
+    ("処理中", "しばらくお待ちください"),
     ("正在保存存档", "请勿关闭游戏"),
     ("正在读取存档", "请耐心等待"),
-    ("正在保存设置", "请勿关闭游戏"),
+    ("切换设置页面", "请耐心等待"),
     ("正在加载资源", "请耐心等待"),
+    ("正在处理", "请耐心等待"),
 ];
 
 impl Message {
     #[cfg(test)]
-    const ALL: [Self; 4] = [Self::Save, Self::Load, Self::Settings, Self::Page];
+    const ALL: [Self; 5] = [
+        Self::Save,
+        Self::Load,
+        Self::ConfigPage,
+        Self::Page,
+        Self::Busy,
+    ];
+
+    pub(super) fn for_config_write(switching_page: bool) -> Self {
+        if switching_page {
+            Self::ConfigPage
+        } else {
+            Self::Busy
+        }
+    }
 
     fn row(self, language: usize) -> usize {
         self as usize + if language == 0 { 0 } else { TEXT.len() / 2 }
@@ -36,6 +53,15 @@ pub(super) enum Page {
     Loads,
     Config,
     Flowchart,
+}
+
+impl Page {
+    pub(super) fn message(self) -> Message {
+        match self {
+            Self::Config => Message::ConfigPage,
+            _ => Message::Page,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -61,9 +87,9 @@ pub(super) fn before<S, T>(state: S, present: impl FnOnce(&S), work: impl FnOnce
 mod vita {
     use super::{Message, TEXT};
     use crate::text::FontAtlas;
-    use knife_render::{Quad, Renderer, VitaWaitScreen};
+    use knife_render::{Quad, RenderTarget, Renderer, VitaWaitScreen};
 
-    // One strip of 1:1 native pixels, not eight fullscreen textures.
+    // One strip of small cards in 1:1 native pixels, not fullscreen textures.
     const WIDTH: u32 = 448;
     const ROW: u32 = 88;
     const BG: [f32; 4] = [8.0 / 255.0, 14.0 / 255.0, 25.0 / 255.0, 1.0];
@@ -113,19 +139,24 @@ mod vita {
             let mut encoder = r.encoder();
             r.try_draw(&mut encoder, &atlas, Some(BG), &quads)?;
             r.vita_submit_preview(encoder)?;
-            Ok(Self(r.vita_wait_screen(&atlas, rows, BG)?))
+            Ok(Self(r.vita_wait_screen(&atlas, rows)?))
         }
 
-        pub(in crate::ui) fn show(&self, message: Message, language: usize) -> bool {
-            match self.0.show(message.row(language) as u32) {
+        pub(in crate::ui) fn show(
+            &self,
+            canvas: &RenderTarget,
+            message: Message,
+            language: usize,
+        ) -> bool {
+            match self.0.show(canvas, message.row(language) as u32) {
                 Ok(()) => {
                     if knife_perf::enabled() {
-                        tracing::info!(?message, "Vita fullscreen wait displayed");
+                        tracing::info!(?message, "Vita centered wait displayed");
                     }
                     true
                 }
                 Err(error) => {
-                    tracing::warn!(%error, ?message, "Vita fullscreen wait unavailable");
+                    tracing::warn!(%error, ?message, "Vita centered wait unavailable");
                     false
                 }
             }
@@ -162,6 +193,18 @@ mod tests {
         pages.show_once(Page::Config, || panic!("warm page"));
         pages.show_once(Page::Flowchart, || true);
         assert_eq!(pages.0.count_ones(), 2);
+    }
+
+    #[test]
+    fn config_page_and_plain_write_use_distinct_notices() {
+        let config = Page::Config.message();
+        assert_eq!(TEXT[config.row(2)], ("切换设置页面", "请耐心等待"));
+        assert_eq!(TEXT[Page::Saves.message().row(2)].0, "正在加载资源");
+        assert_eq!(
+            TEXT[Message::for_config_write(true).row(2)].0,
+            "切换设置页面"
+        );
+        assert_eq!(TEXT[Message::for_config_write(false).row(2)].0, "正在处理");
     }
 
     #[test]

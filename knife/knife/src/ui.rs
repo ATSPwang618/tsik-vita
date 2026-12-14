@@ -1319,7 +1319,7 @@ impl Ui {
         let settings = self.screen == Screen::Config;
         #[cfg(all(target_os = "vita", feature = "tsukihime"))]
         let result = if settings {
-            self.store_with_notice(game, wait_notice::Message::Settings)
+            self.store_with_notice(game, wait_notice::Message::for_config_write(self.conf_next.is_some()))
         } else {
             self.file.store()
         };
@@ -1336,7 +1336,7 @@ impl Ui {
     fn store_with_notice(&self, game: &Game, message: wait_notice::Message) -> anyhow::Result<()> {
         wait_notice::before(game, |game| {
             if let Some(display) = &self.wait_display {
-                display.show(message, game.assets.language());
+                display.show(game.vita_display_canvas(), message, game.assets.language());
             }
         }, |_| self.file.store())
     }
@@ -1358,7 +1358,7 @@ impl Ui {
     fn show_page_notice(&mut self, game: &Game, page: wait_notice::Page) {
         if let Some(display) = &self.wait_display {
             self.wait_pages.show_once(page, || {
-                display.show(wait_notice::Message::Page, game.assets.language())
+                display.show(game.vita_display_canvas(), page.message(), game.assets.language())
             });
         }
     }
@@ -5855,7 +5855,7 @@ impl Ui {
         #[cfg(all(target_os = "vita", feature = "tsukihime"))]
         let loaded = wait_notice::before(&mut *game, |game| {
             if let Some(display) = &self.wait_display {
-                display.show(wait_notice::Message::Load, game.assets.language());
+                display.show(game.vita_display_canvas(), wait_notice::Message::Load, game.assets.language());
             }
         }, restore);
         #[cfg(not(all(target_os = "vita", feature = "tsukihime")))]

@@ -2912,12 +2912,12 @@ impl Renderer {
         }
     }
 
-    /// Keep only the pre-baked caption sheet; the loading screen never samples the game canvas.
+    /// Keep only the pre-baked cards. The current game canvas is borrowed at presentation time.
     #[cfg(all(target_os = "vita", feature = "assets-540p"))]
-    pub fn vita_wait_screen(&self, captions: &RenderTarget, rows: u32, background: [f32; 4]) -> Result<VitaWaitScreen> {
+    pub fn vita_wait_screen(&self, captions: &RenderTarget, rows: u32) -> Result<VitaWaitScreen> {
         self.check_target(captions)?;
         ensure!(wait_screen::region(captions.tex.physical_size(), 0, rows).is_some(), "invalid wait caption atlas");
-        Ok(VitaWaitScreen { device: self.device.clone(), captions: captions.tex.clone(), rows, background })
+        Ok(VitaWaitScreen { device: self.device.clone(), captions: captions.tex.clone(), rows })
     }
 
     /// Submit pending draws and run the native letterboxed output blit.
@@ -3487,22 +3487,23 @@ fn execute(device: &Device, commands: &[Command]) -> Result<()> {
 #[path = "wait_screen.rs"]
 mod wait_screen;
 
-/// An opaque loading screen, presented without running the asset-dependent game renderer.
+/// A centered wait overlay, presented without running the asset-dependent game renderer.
 #[cfg(all(target_os = "vita", feature = "assets-540p"))]
 pub struct VitaWaitScreen {
     device: Rc<Device>,
     captions: TexRef,
     rows: u32,
-    background: [f32; 4],
 }
 
 #[cfg(all(target_os = "vita", feature = "assets-540p"))]
 impl VitaWaitScreen {
-    pub fn show(&self, row: u32) -> Result<()> {
+    pub fn show(&self, canvas: &RenderTarget, row: u32) -> Result<()> {
+        ensure!(Rc::ptr_eq(&self.device, &canvas.tex.native.device), "wait canvas belongs to another renderer");
         let (rect, uv) = wait_screen::region(self.captions.physical_size(), row, self.rows)
             .context("invalid native wait screen region")?;
+        let canvas = canvas.tex.native.resident_id()?;
         let captions = self.captions.native.resident_id()?;
-        self.device.call(|g| g.present_wait_screen(&captions, rect, uv, self.background))
+        self.device.call(|g| g.present_wait_screen(&canvas, &captions, rect, uv))
     }
 }
 
