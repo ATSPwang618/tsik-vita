@@ -1344,7 +1344,7 @@ impl Ui {
     }
 
     #[cfg(all(target_os = "vita", feature = "tsukihime"))]
-    pub(crate) fn init_wait_notice(&mut self, r: &mut Renderer) {
+    pub(crate) fn init_wait_notice(&mut self, game: &Game, r: &mut Renderer) {
         let [width, height] = [DIALOG_WIN_SIZE[0] / 2, DIALOG_WIN_SIZE[1] / 2];
         let mut window = Vec::new();
         let mut backdrop = Vec::new();
@@ -1355,11 +1355,26 @@ impl Ui {
             tracing::warn!("could not prepare Vita wait notice: original dialog art unavailable");
             return;
         }
+        let language = game.assets.language();
+        // Both languages are baked at boot. Never let the boot language
+        // select the typeface for the other language's persistent rows.
+        let chinese_boot = crate::jinling::uses_jinling(language);
+        let has_jinling = crate::jinling::font().is_some();
+        let mut other_font = has_jinling.then(|| Self::original_sys_font(game, r)).flatten();
+        if !chinese_boot && let Some(font) = other_font.as_mut() { font.prefer_jinling(2); }
         let Some(font) = self.font_sys.as_mut() else {
             tracing::warn!("could not prepare Vita wait notice: system font unavailable");
             return;
         };
-        let result = wait_notice::Display::new(r, font, [width, height], &window[0], &backdrop);
+        let result = if chinese_boot && has_jinling {
+            let Some(ja) = other_font.as_mut() else {
+                tracing::warn!("could not prepare original Japanese wait font");
+                return;
+            };
+            wait_notice::Display::new(r, ja, Some(font), [width, height], &window[0], &backdrop)
+        } else {
+            wait_notice::Display::new(r, font, other_font.as_mut(), [width, height], &window[0], &backdrop)
+        };
         match result {
             Ok(display) => self.wait_display = Some(display),
             Err(error) => tracing::warn!(%error, "could not prepare Vita wait notice"),
@@ -2277,6 +2292,17 @@ impl Ui {
     }
 
     fn sys_font(game: &Game, r: &Renderer) -> Option<FontAtlas> {
+        let font = Self::original_sys_font(game, r)?;
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        let font = {
+            let mut font = font;
+            font.prefer_jinling(game.assets.language());
+            font
+        };
+        Some(font)
+    }
+
+    fn original_sys_font(game: &Game, r: &Renderer) -> Option<FontAtlas> {
         let mut atlas: Option<FontAtlas> = None;
         for &suffix in crate::languages::system_font_suffixes() {
             if let Some(font) = atlas.as_mut() {

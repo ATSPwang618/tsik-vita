@@ -97,7 +97,8 @@ mod vita {
     impl Display {
         pub(in crate::ui) fn new(
             r: &mut Renderer,
-            font: &mut FontAtlas,
+            japanese_font: &mut FontAtlas,
+            mut chinese_font: Option<&mut FontAtlas>,
             [width, height]: [u32; 2],
             window: &Quad,
             backdrop: &[Quad],
@@ -113,6 +114,10 @@ mod vita {
             let dim = r.try_create_target(480, 270, "original wait backdrop")?;
             let mut quads = Vec::new();
             for (i, &(heading, caption)) in TEXT.iter().enumerate() {
+                let language = crate::jinling::wait_row_language(i, TEXT.len());
+                let font = if crate::jinling::uses_jinling(language) {
+                    chinese_font.as_deref_mut().unwrap_or(&mut *japanese_font)
+                } else { &mut *japanese_font };
                 let x = (i as u32 % VITA_WAIT_COLUMNS * width) as f32;
                 let y = (i as u32 / VITA_WAIT_COLUMNS * height) as f32;
                 let mut skin = window.clone();

@@ -525,7 +525,7 @@ fn run_game(log: &mut DevLog) -> Result<()> {
     ui.boot(&mut game, &renderer, false);
     ui.warm_runtime_font(&game, &renderer);
     #[cfg(feature = "tsukihime")]
-    ui.init_wait_notice(&mut renderer);
+    ui.init_wait_notice(&game, &mut renderer);
     let mut input = Input::new(
         &mut game,
         Path::new(PERF_ROOT).join("story-font-size.txt"),

@@ -5832,6 +5832,14 @@ impl Game {
                 None
             }
         };
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        {
+            font.prefer_jinling(assets.language());
+            let mut bubble = bubble;
+            if let Some(font) = &mut bubble { font.prefer_jinling(assets.language()); }
+            Ok((font, bubble))
+        }
+        #[cfg(not(all(target_os = "vita", feature = "tsukihime")))]
         Ok((font, bubble))
     }
 

@@ -26,6 +26,8 @@ mod sound;
 mod stage;
 #[cfg(any(target_os = "vita", test))]
 mod story_font;
+#[cfg(any(test, all(target_os = "vita", feature = "tsukihime")))]
+mod jinling;
 mod text;
 #[cfg(not(target_os = "vita"))]
 mod text_stream;

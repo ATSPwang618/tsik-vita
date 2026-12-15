@@ -156,6 +156,8 @@ const EX_TOP: f32 = 37.8;
 
 pub struct FontAtlas {
     font: FontArc,
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    preferred: Option<FontArc>,
     /// the rest of the language's font list (`add_fallback`)
     fallback: Vec<FontArc>,
     /// the font file, for the GPOS pair kerning ab_glyph does not read (`kern`)
@@ -195,6 +197,8 @@ impl FontAtlas {
         init.finish(bytes, 1);
         Ok(Self {
             font,
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            preferred: None,
             fallback: Vec::new(),
             data: Arc::new(data),
             gpos_kern: Default::default(),
@@ -246,8 +250,20 @@ impl FontAtlas {
         Ok(())
     }
 
-    /// The font of the list that has `c`, else the first.
+    /// Choose the optional face during construction, before any glyph is cached.
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    pub(crate) fn prefer_jinling(&mut self, language: usize) {
+        if crate::jinling::uses_jinling(language) {
+            self.preferred = crate::jinling::font();
+        }
+    }
+
+    /// The font of the list that has `c`, else the original first face.
     fn face(&self, c: char) -> &FontArc {
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        if let Some(font) = self.preferred.as_ref().filter(|font| font.glyph_id(c).0 != 0) {
+            return font;
+        }
         if self.font.glyph_id(c).0 != 0 {
             return &self.font;
         }
@@ -374,6 +390,18 @@ impl FontAtlas {
     /// units of kerning, under half a pixel each at 40 px, and is 0.8 px narrower than with them).
     /// Pairs across fonts (the exfont, a fallback font) have none.
     pub fn kern(&self, a: Option<char>, b: char, size: f32) -> f32 {
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        if let (Some(a), Some(preferred)) = (a, self.preferred.as_ref()) {
+            if self.has_ex(a) || self.has_ex(b) { return 0.0; }
+            match (preferred.glyph_id(a), preferred.glyph_id(b)) {
+                (ga, gb) if ga.0 != 0 && gb.0 != 0 => {
+                    let k = preferred.as_scaled(Self::px(preferred, BASE_SIZE)).kern(ga, gb);
+                    return k.round() * size / BASE_SIZE;
+                }
+                (ga, gb) if ga.0 != 0 || gb.0 != 0 => return 0.0,
+                _ => {}
+            }
+        }
         a.filter(|&a| ![a, b].iter().any(|&c| self.has_ex(c) || self.font.glyph_id(c).0 == 0)).map_or(0.0, |a| {
             let (ga, gb) = (self.font.glyph_id(a), self.font.glyph_id(b));
             let k = self.font.as_scaled(Self::px(&self.font, BASE_SIZE)).kern(ga, gb);

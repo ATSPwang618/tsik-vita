@@ -48,4 +48,15 @@ python3 tools/build-vita.py --variant tsukihime540 game release
 
 Windows 也可用 `py -3 tools/build-vita.py` 启动 WSL，或运行 `./tools/build-vita.ps1`。脚本会查找 VitaSDK 并在需要时安装固定版本的 Rust 工具链。生成的 VPK 位于 `release/knife-vita-tsukihime-540p.vpk`，应用 ID 为 `KNIF00541`。
 
+### 可选：简体中文金陵字体版
+
+持有允许随 VPK 分发的授权时，可在 Linux／WSL 中显式传入自己的字体文件：
+
+```sh
+KNIFE_VITA_JINLING_FONT="/path/to/方正金陵 Bold.TTF" bash tools/build-vita.sh game release
+```
+
+生成 `release/knife-vita-tsukihime-540p-jinling.vpk`，字体验证失败时使用原字体。简中剧情、动态系统文字和等待提示优先用金陵体，缺字由原字体链补足；日文和已绘在贴图里的界面文字不变。普通构建不附带该字体。
+
+
 引擎采用 [MPL 2.0](knife/LICENSE)，上游来源记录在 [UPSTREAM.txt](knife/UPSTREAM.txt)，第三方许可证随 VPK 分发。游戏素材归原权利人所有。

@@ -124,6 +124,15 @@ if [[ "$BUILD_KIND" = release ]]; then
         VPK=knife-vita-game-270p.vpk
     fi
 fi
+# The original licensed font is an opt-in package input, never a repo asset.
+JINLING_FONT="${KNIFE_VITA_JINLING_FONT:-}"
+if [[ -n "$JINLING_FONT" ]]; then
+    if [[ "$MODE" != game || "$VARIANT" != tsukihime540 || ! -f "$JINLING_FONT" ]]; then
+        echo 'KNIFE_VITA_JINLING_FONT requires a readable font file and the tsukihime540 game target' >&2
+        exit 2
+    fi
+    VPK="${VPK%.vpk}-jinling.vpk"
+fi
 if [[ "$BUILD_KIND" = release && "$MODE" = game ]]; then
     if [[ "$VARIANT" = tsukihime540 ]]; then
         FEATURE_ARGS=(--features vita-gxm,assets-540p,tsukihime)
@@ -223,6 +232,9 @@ PACKAGE_EXTRA=(-a "$OUTPUT/SceShaccCgExt-NOTICE.txt=sce_module/SceShaccCgExt-NOT
     -a "$ROOT/knife/vita/vendor/dependencies/licenses=licenses/native-dependencies")
 if [[ "$MODE" = game && "$VARIANT" != tsukihime540 ]]; then
     PACKAGE_EXTRA+=(-a "$KNIFE_VITA_SHADER_COMPILER=sce_module/libshacccg.suprx")
+fi
+if [[ -n "$JINLING_FONT" ]]; then
+    PACKAGE_EXTRA+=(-a "$JINLING_FONT=fonts/jinling-bold.ttf")
 fi
 vita-pack-vpk -s "$OUTPUT/param.sfo" -b "$OUTPUT/eboot.bin" \
     -a "$ROOT/knife/vita/sce_sys=sce_sys" -a "$ROOT/knife/LICENSE=LICENSE" \
