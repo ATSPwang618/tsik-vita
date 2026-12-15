@@ -46,17 +46,8 @@ python -m vita_asset_pipeline.pack_volumes verify dist/TSUKIHIME-RE-packed/asset
 python3 tools/build-vita.py --variant tsukihime540 game release
 ```
 
-Windows 也可用 `py -3 tools/build-vita.py` 启动 WSL，或运行 `./tools/build-vita.ps1`。脚本会查找 VitaSDK 并在需要时安装固定版本的 Rust 工具链。生成的 VPK 位于 `release/knife-vita-tsukihime-540p.vpk`，应用 ID 为 `KNIF00541`。
+Windows 也可用 `py -3 tools/build-vita.py` 启动 WSL，或运行 `./tools/build-vita.ps1`。脚本会查找 VitaSDK 并在需要时安装固定版本的 Rust 工具链。正式版默认打包仓库中的方正金陵 Bold，只生成 `release/knife-vita-tsukihime-540p-jinling.vpk`（应用 ID 为 `KNIF00541`）。GitHub Actions 发布的 `tsukihime-vita.vpk` 也是金陵版。
 
-### 可选：简体中文金陵字体版
-
-本项目的非商业金陵字体版可在 Linux／WSL 中显式选用仓库中的授权字体：
-
-```sh
-KNIFE_VITA_JINLING_FONT="$PWD/knife/vita/fonts/jinling-bold.ttf" bash tools/build-vita.sh game release
-```
-
-生成 `release/knife-vita-tsukihime-540p-jinling.vpk`，字体验证失败时使用原字体。简中剧情、动态系统文字和等待提示优先用金陵体，缺字由原字体链补足；日文和已绘在贴图里的界面文字不变。普通构建不附带该字体。
-
+金陵字体用于简中剧情、动态系统文字和等待提示，缺字由原字体链补足；日文和已绘在贴图里的界面文字不变。打包时字体文件缺失、不可读或为空会直接报错，不会生成无字体的正式版。
 
 引擎采用 [MPL 2.0](knife/LICENSE)，上游来源记录在 [UPSTREAM.txt](knife/UPSTREAM.txt)，第三方许可证随 VPK 分发。游戏素材归原权利人所有。

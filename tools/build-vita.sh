@@ -124,11 +124,14 @@ if [[ "$BUILD_KIND" = release ]]; then
         VPK=knife-vita-game-270p.vpk
     fi
 fi
-# The original licensed font is an opt-in package input, never a repo asset.
+# Tsukihime releases always include Jinling. DEV may opt in with an explicit path.
 JINLING_FONT="${KNIFE_VITA_JINLING_FONT:-}"
+if [[ "$MODE" = game && "$VARIANT" = tsukihime540 && "$BUILD_KIND" = release ]]; then
+    JINLING_FONT="${JINLING_FONT:-$ROOT/knife/vita/fonts/jinling-bold.ttf}"
+fi
 if [[ -n "$JINLING_FONT" ]]; then
-    if [[ "$MODE" != game || "$VARIANT" != tsukihime540 || ! -f "$JINLING_FONT" ]]; then
-        echo 'KNIFE_VITA_JINLING_FONT requires a readable font file and the tsukihime540 game target' >&2
+    if [[ "$MODE" != game || "$VARIANT" != tsukihime540 || ! -f "$JINLING_FONT" || ! -r "$JINLING_FONT" || ! -s "$JINLING_FONT" ]]; then
+        printf 'Jinling packaging requires tsukihime540 game and a readable, nonempty font: %s\n' "$JINLING_FONT" >&2
         exit 2
     fi
     VPK="${VPK%.vpk}-jinling.vpk"

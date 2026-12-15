@@ -53,7 +53,7 @@ jobs:
       - name: Collect release files
         run: |
           mkdir -p build-artifacts
-          cp release/knife-vita-tsukihime-540p.vpk build-artifacts/tsukihime-vita.vpk
+          cp release/knife-vita-tsukihime-540p-jinling.vpk build-artifacts/tsukihime-vita.vpk
           cp .work/vita/game-release-tsukihime-540p/eboot.bin build-artifacts/eboot.bin
 
       - name: Upload Vita package
