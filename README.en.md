@@ -1,0 +1,59 @@
+# TSUKIHIME Vita
+
+[简体中文](README.md) · **English**
+
+A PS Vita and PS TV port of *TSUKIHIME -A piece of blue glass moon-*, based on [AuroraWright/knife](https://github.com/AuroraWright/knife) and [mofa-vita](https://github.com/ATSPwang618/mofa-vita). It uses native GXM rendering and supports Vita touch controls. The game supports Japanese and Simplified Chinese, with Simplified Chinese selected by default.
+
+## Screenshots
+
+| Vita home screen | LiveArea |
+| --- | --- |
+| ![TSUKIHIME app bubble on the Vita home screen](项目截图/2026-12-16-183359.jpg) | ![TSUKIHIME LiveArea launch screen](项目截图/2026-12-16-183414.jpg) |
+
+| Title screen | CG gallery |
+| --- | --- |
+| ![TSUKIHIME title screen](项目截图/2026-12-16-183509.jpg) | ![CG gallery](项目截图/2026-12-16-183542.jpg) |
+
+| Simplified Chinese narration | Simplified Chinese dialogue |
+| --- | --- |
+| ![Simplified Chinese narration in a school scene](项目截图/2026-12-16-183630.jpg) | ![Simplified Chinese dialogue in a classroom scene](项目截图/2026-12-16-183652.jpg) |
+
+## Installation
+
+1. Install `tsukihime-vita.vpk` from GitHub Actions or Releases using VitaShell.
+2. Convert the assets from your own copy of the overseas Nintendo Switch release using your `prod.keys`. The converter accepts XCI and NSP files.
+
+   ```powershell
+   python -m vita_asset_pipeline "game.xci" "dist/TSUKIHIME-RE" --keys "prod.keys"
+   ```
+
+3. Copy the entire output `assets` directory to `ux0:data/TSUKIHIME-RE/assets/`. Saves are stored in the sibling `saves/` directory.
+
+The converter can be copied and used independently. See the [asset conversion guide (Chinese)](vita_asset_pipeline/README.md).
+
+### Optional: Three-volume asset pack (TSIKPAK1)
+
+This format requires a VPK with TSIKPAK1 support. You can pack assets you have already converted without extracting, decoding, or transcoding them again:
+
+```powershell
+python -m vita_asset_pipeline.pack_volumes build dist/TSUKIHIME-RE/assets dist/TSUKIHIME-RE-packed/assets
+python -m vita_asset_pipeline.pack_volumes verify dist/TSUKIHIME-RE-packed/assets --assets dist/TSUKIHIME-RE/assets
+```
+
+Copy `tsik-assets.001.pak`, `tsik-assets.002.pak`, and `tsik-assets.003.pak` together to `ux0:data/TSUKIHIME-RE/assets/`. Keep the checksum manifest `tsik-assets.sha256.json` on your computer; the launcher does not need it. Loose assets are still supported. If the launcher finds any volume, it requires all three and will not fall back to loose files. To switch back, remove all three volumes from the directory and keep a complete set of loose assets. There is no need to move `saves/`.
+
+The launcher only performs quick checks at startup. To verify every byte after transferring the files, mount the Vita as a drive and run `Get-FileHash -Algorithm SHA256 -LiteralPath 'E:/data/TSUKIHIME-RE/assets/tsik-assets.001.pak'`. Repeat for the other two volumes, using your actual drive letter, and compare the results with the `sha256` fields in the manifest. If a volume does not match, transfer just that volume again. The format cannot prevent USB disconnections.
+
+## Building the VPK
+
+Install VitaSDK, Python 3, CMake, and Ninja on Linux, macOS, or Windows via WSL, then run this from the repository root:
+
+```sh
+python3 tools/build-vita.py --variant tsukihime540 game release
+```
+
+On Windows, you can also use `py -3 tools/build-vita.py` to launch the build in WSL, or run `./tools/build-vita.ps1`. The script locates VitaSDK and installs the pinned Rust toolchain when needed. Release builds bundle FangZheng Jinling Bold and produce only `release/knife-vita-tsukihime-540p-jinling.vpk` (title ID `KNIF00541`). The `tsukihime-vita.vpk` artifact from GitHub Actions is also the Jinling edition.
+
+Jinling is used for Simplified Chinese story text, dynamically rendered system text, and loading notices. Missing glyphs fall back to the original fonts. Japanese text and lettering baked into textures are unchanged. If the font file is missing, unreadable, or empty, the build stops instead of producing a fontless release.
+
+The engine is licensed under [MPL 2.0](knife/LICENSE). See [UPSTREAM.txt](knife/UPSTREAM.txt) for upstream sources. Third-party licenses are included in the VPK. Game assets belong to their respective rights holders.
