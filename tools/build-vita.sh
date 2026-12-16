@@ -239,6 +239,9 @@ fi
 if [[ -n "$JINLING_FONT" ]]; then
     PACKAGE_EXTRA+=(-a "$JINLING_FONT=fonts/jinling-bold.ttf")
 fi
+if [[ "$MODE" = game && "$VARIANT" = tsukihime540 ]]; then
+    PACKAGE_EXTRA+=(-a "$ROOT/knife/vita/startup/logo01.png=startup/logo01.png")
+fi
 vita-pack-vpk -s "$OUTPUT/param.sfo" -b "$OUTPUT/eboot.bin" \
     -a "$ROOT/knife/vita/sce_sys=sce_sys" -a "$ROOT/knife/LICENSE=LICENSE" \
     "${PACKAGE_EXTRA[@]}" "$OUTPUT/$VPK"

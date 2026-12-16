@@ -19,7 +19,7 @@ mod touch;
 #[cfg(any(test, all(target_os = "vita", feature = "tsukihime")))]
 mod wait_notice;
 mod witch;
-#[cfg(feature = "tsukihime")]
+#[cfg(all(feature = "tsukihime", any(target_os = "vita", test)))]
 mod startup_credits;
 
 use story_controls::STORY_CONTROLS;
@@ -139,8 +139,8 @@ struct Cursor {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Intro {
-    /// Optional parts.mrg #5 contributor image, before either first-run or returning-player boot.
-    #[cfg(feature = "tsukihime")]
+    /// Post-logo contributor card from the installed Vita app, not the game data.
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
     Credits(startup_credits::Credits),
     /// movie/TM_CI.mp4 (skippable after 2 s) over white
     Logo { t: f32 },
@@ -543,7 +543,7 @@ pub struct Ui {
     conf_prev: [[f32; 3]; 2],
     /// parts.mrg #1 (caution2), the boot notice
     notice: Option<TexRef>,
-    #[cfg(feature = "tsukihime")]
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
     startup_credits: Option<TexRef>,
     /// help balloon (sub_AE110): the item it belongs to and its fade (+0.05 per frame, reset on change)
     help_item: Option<(usize, [i32; 2])>,
@@ -1192,7 +1192,7 @@ impl Ui {
             gal_restore: false,
             conf_prev: [[0.0; 3]; 2],
             notice: None,
-            #[cfg(feature = "tsukihime")]
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
             startup_credits: None,
             help_item: None,
             key_focus: false,
@@ -2453,40 +2453,43 @@ impl Ui {
 
     // ---- boot, title and transitions ------------------------------------------------------
 
-    /// Launch sequence (sub_B5650 / sub_8D2E0). Once the prologue was reached (node 485), the TYPE-MOON
-    /// movie and the notice play before the title (`skip_intro` leaves them out). Before that the prologue
-    /// scene (id 260) starts right away; its end returns to a title that asks for PRESS ANY BUTTON.
+    /// Preserve the original boot destination: first-run prologue or the returning player's title.
+    /// The Tsukihime Vita startup shows the TYPE-MOON logo and credits on both paths.
     pub fn boot(&mut self, game: &mut Game, r: &Renderer, skip_intro: bool) {
-        #[cfg(feature = "tsukihime")]
-        if !skip_intro && !crate::assets::witch()
-            && let Some(texture) = game.assets.parts_texture(r, startup_credits::PARTS_INDEX)
-        {
-            self.startup_credits = Some(texture);
-            self.intro = Some(Intro::Credits(startup_credits::Credits::new()));
-            self.screen = Screen::Intro;
-            return;
-        }
-        self.boot_game(game, r, skip_intro);
-    }
-
-    fn boot_game(&mut self, game: &mut Game, r: &Renderer, skip_intro: bool) {
         if crate::assets::witch() {
             self.wt_boot(game, r, skip_intro);
             return;
         }
-        if crate::game::get_bit(&game.nodes, 485) {
-            self.boot_flag = false;
-            if skip_intro {
-                self.enter_title();
-            } else {
-                game.gallery_movie = true;
-                game.play_movie(r, "TM_CI");
-                self.intro = Some(Intro::Logo { t: 0.0 });
-                self.screen = Screen::Intro;
-            }
-        } else if let Some(scene) = game.assets.scene_by_id(260) {
+        let returning = crate::game::get_bit(&game.nodes, 485);
+        self.boot_flag = !returning;
+        if !skip_intro && (returning || cfg!(all(target_os = "vita", feature = "tsukihime"))) {
+            game.gallery_movie = true;
+            game.play_movie(r, "TM_CI");
+            self.intro = Some(Intro::Logo { t: 0.0 });
+            self.screen = Screen::Intro;
+        } else if returning {
+            self.enter_title();
+        } else {
+            self.start_boot_prologue(game);
+        }
+    }
+
+    fn start_boot_prologue(&mut self, game: &mut Game) {
+        self.intro = None;
+        if let Some(scene) = game.assets.scene_by_id(260) {
             game.start_scene(scene, None);
             self.screen = Screen::Game;
+        } else {
+            self.enter_title();
+        }
+    }
+
+    fn finish_boot_intro(&mut self, game: &mut Game, r: &Renderer) {
+        if self.boot_flag {
+            self.start_boot_prologue(game);
+        } else {
+            self.load_notice(game, r);
+            self.intro = Some(Intro::Notice { a: 0.0, t: 0.0, out: false });
         }
     }
 
@@ -2577,8 +2580,6 @@ impl Ui {
     /// A button on an intro screen (or on PRESS ANY BUTTON): skips what the exe lets skip.
     fn intro_input(&mut self, game: &mut Game) {
         match &mut self.intro {
-            #[cfg(feature = "tsukihime")]
-            Some(Intro::Credits(credits)) => credits.dismiss(),
             Some(Intro::Logo { t }) if *t >= 2.0 => game.stop_movie(),
             Some(Intro::Notice { out, .. }) => *out = true,
             Some(Intro::Caution { t, out, .. }) if *t >= 240.0 => *out = true,
@@ -2597,12 +2598,11 @@ impl Ui {
     fn intro_update(&mut self, game: &mut Game, r: &Renderer, f: f32) {
         let Some(intro) = self.intro else { return };
         self.intro = match intro {
-            #[cfg(feature = "tsukihime")]
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
             Intro::Credits(mut credits) => {
                 if credits.advance(f) {
                     self.startup_credits = None;
-                    self.intro = None;
-                    self.boot_game(game, r, false);
+                    self.finish_boot_intro(game, r);
                     return;
                 }
                 Some(Intro::Credits(credits))
@@ -2612,8 +2612,17 @@ impl Ui {
                     Some(Intro::Logo { t: t + f / 60.0 })
                 } else {
                     game.gallery_movie = false;
-                    self.load_notice(game, r);
-                    Some(Intro::Notice { a: 0.0, t: 0.0, out: false })
+                    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+                    match startup_credits::load(r) {
+                        Ok(texture) => {
+                            self.startup_credits = Some(texture);
+                            self.intro = Some(Intro::Credits(startup_credits::Credits::new()));
+                            return;
+                        }
+                        Err(error) => tracing::warn!(%error, "VPK startup credits unavailable"),
+                    }
+                    self.finish_boot_intro(game, r);
+                    return;
                 }
             }
             Intro::Notice { a, t, out } if !out => {
@@ -2675,11 +2684,12 @@ impl Ui {
         let white = r.white.clone();
         let full = [0.0, 0.0, W, H];
         match self.intro {
-            #[cfg(feature = "tsukihime")]
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
             Some(Intro::Credits(credits)) => {
                 out.push(Quad::rect(white.clone(), full, [0.0, 0.0, 0.0, 1.0]));
                 if let Some(texture) = &self.startup_credits {
-                    out.push(Quad::rect(texture.clone(), full, [1.0, 1.0, 1.0, credits.alpha()]));
+                    let rect = startup_credits::draw_rect(W, H, texture);
+                    out.push(Quad::rect(texture.clone(), rect, [1.0, 1.0, 1.0, credits.alpha()]));
                 }
             }
             Some(Intro::Logo { .. }) => {

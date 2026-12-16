@@ -364,7 +364,7 @@ impl Ui {
         let (x, y) = self.mouse;
         self.touch.trail.reset(self.units());
         let launch_screen = matches!(self.intro, Some(super::Intro::Logo { .. } | super::Intro::Notice { .. }));
-        #[cfg(feature = "tsukihime")]
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
         let launch_screen = launch_screen || matches!(self.intro, Some(super::Intro::Credits(_)));
         if !launch_screen {
             self.touch.spawn(x, y);
