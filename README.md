@@ -1,6 +1,6 @@
 # 月姬 Vita
 
-**简体中文** · [English](README.en.md)
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
 
 《月姬 -A piece of blue glass moon-》的 PS Vita／PS TV 移植，基于 [AuroraWright/knife](https://github.com/AuroraWright/knife) 和 [mofa-vita](https://github.com/ATSPwang618/mofa-vita)。使用原生 GXM 渲染，支持日语、简体中文和 Vita 触摸操作，默认简体中文。
 

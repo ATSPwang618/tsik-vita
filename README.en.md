@@ -1,6 +1,6 @@
 # TSUKIHIME Vita
 
-[简体中文](README.md) · **English**
+[简体中文](README.md) · **English** · [日本語](README.ja.md)
 
 A PS Vita and PS TV port of *TSUKIHIME -A piece of blue glass moon-*, based on [AuroraWright/knife](https://github.com/AuroraWright/knife) and [mofa-vita](https://github.com/ATSPwang618/mofa-vita). It uses native GXM rendering and supports Vita touch controls. The game supports Japanese and Simplified Chinese, with Simplified Chinese selected by default.
 
