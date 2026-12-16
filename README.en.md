@@ -4,6 +4,21 @@
 
 A PS Vita and PS TV port of *TSUKIHIME -A piece of blue glass moon-*, based on [AuroraWright/knife](https://github.com/AuroraWright/knife) and [mofa-vita](https://github.com/ATSPwang618/mofa-vita). It uses native GXM rendering and supports Vita touch controls. The game supports Japanese and Simplified Chinese, with Simplified Chinese selected by default.
 
+## Release and acknowledgments
+
+- **Project lead:** 阡陌
+- **Development:** @Sprite-Lisen
+- **Testing:** @漫宿之外 and @mamamamaaaaaa
+
+The PS Vita port of TSUKIHIME is out! @Sprite-Lisen and I spent two months developing the port. Special thanks to @漫宿之外 and @mamamamaaaaaa for taking the time to test it.
+
+If you run into a problem, please report it on [GitHub Issues](https://github.com/ATSPwang618/tsik-vita/issues). Thank you all! (๑>؂<๑)
+
+- **Project website:** [TSUKIHIME for PS Vita](https://atspwang618.github.io/myvita.github.io/tsik-vita/)
+- **Source repository:** [ATSPwang618/tsik-vita](https://github.com/ATSPwang618/tsik-vita)
+- **Asset pack:** Build your own using the instructions below, or check the author's Telegram group, the Internet Archive, or the PSVitaLive homebrew store for information.
+- **Video demo:** [Bilibili](https://b23.tv/PBUEnS1)
+
 ## Screenshots
 
 | Vita home screen | LiveArea |

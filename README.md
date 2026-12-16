@@ -4,6 +4,21 @@
 
 《月姬 -A piece of blue glass moon-》的 PS Vita／PS TV 移植，基于 [AuroraWright/knife](https://github.com/AuroraWright/knife) 和 [mofa-vita](https://github.com/ATSPwang618/mofa-vita)。使用原生 GXM 渲染，支持日语、简体中文和 Vita 触摸操作，默认简体中文。
 
+## 发布与致谢
+
+- **主策划**：阡陌
+- **研发**：@Sprite-Lisen
+- **测试**：@漫宿之外、@mamamamaaaaaa
+
+月姬 R 的 PS Vita 移植版现已正式发布！这个项目由我和 @Sprite-Lisen 合作开发和移植，历时两个月。期间也得到了 @漫宿之外 和 @mamamamaaaaaa 的帮助，特别感谢两位朋友抽出空闲时间参与测试。
+
+如果遇到问题，欢迎到 [GitHub Issues](https://github.com/ATSPwang618/tsik-vita/issues) 反馈。谢谢大家！(๑>؂<๑)
+
+- **项目官网**：[月姬 R · PS Vita 移植](https://atspwang618.github.io/myvita.github.io/tsik-vita/)
+- **开源仓库**：[ATSPwang618/tsik-vita](https://github.com/ATSPwang618/tsik-vita)
+- **数据包**：可按下方说明自行整合，也可关注作者的 Telegram 群、互联网档案馆（Internet Archive）或 PSVitaLive 自制商店的相关信息。
+- **视频演示**：[哔哩哔哩](https://b23.tv/PBUEnS1)
+
 ## 项目截图
 
 | Vita 主屏幕 | LiveArea |

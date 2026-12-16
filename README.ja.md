@@ -4,6 +4,21 @@
 
 [AuroraWright/knife](https://github.com/AuroraWright/knife) と [mofa-vita](https://github.com/ATSPwang618/mofa-vita) をベースにした『月姫 -A piece of blue glass moon-』の PS Vita／PS TV 向け移植版です。GXM によるネイティブ描画と PS Vita のタッチ操作に対応しています。ゲーム内の表示言語は日本語と簡体字中国語に対応しており、初期設定は簡体字中国語です。
 
+## リリースと謝辞
+
+- **企画責任者**：阡陌
+- **開発**：@Sprite-Lisen
+- **テスト**：@漫宿之外、@mamamamaaaaaa
+
+『月姫』の PS Vita 移植版をリリースしました！@Sprite-Lisen と私の二人で、約 2 か月かけて開発・移植を行いました。お時間を割いてテストに協力してくださった @漫宿之外 さんと @mamamamaaaaaa さんに、心から感謝します。
+
+不具合がありましたら、[GitHub Issues](https://github.com/ATSPwang618/tsik-vita/issues) までお知らせください。皆さん、ありがとうございます！(๑>؂<๑)
+
+- **プロジェクトサイト**：[月姫 PS Vita 移植版](https://atspwang618.github.io/myvita.github.io/tsik-vita/)
+- **ソースコード**：[ATSPwang618/tsik-vita](https://github.com/ATSPwang618/tsik-vita)
+- **素材パック**：下記の手順でご自身で作成できます。作者の Telegram グループ、Internet Archive、PSVitaLive の自作ソフトストアでも関連情報を確認できます。
+- **デモ動画**：[Bilibili](https://b23.tv/PBUEnS1)
+
 ## スクリーンショット
 
 | PS Vita のホーム画面 | LiveArea |
