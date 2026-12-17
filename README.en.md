@@ -17,6 +17,7 @@ If you run into a problem, please report it on [GitHub Issues](https://github.co
 - **Project website:** [TSUKIHIME for PS Vita](https://atspwang618.github.io/myvita.github.io/tsik-vita/)
 - **Source repository:** [ATSPwang618/tsik-vita](https://github.com/ATSPwang618/tsik-vita)
 - **Asset pack:** Build your own using the instructions below, or check the author's Telegram group, the Internet Archive, or the PSVitaLive homebrew store for information.
+- **PSVitaAlive store submission:** [PR #212](https://github.com/VegettoSan/PSVitaAlive/pull/212) (submitted, not yet listed).
 - **Video demo:** [Bilibili](https://b23.tv/PBUEnS1)
 
 ## Screenshots
