@@ -17,7 +17,7 @@
 - **项目官网**：[月姬 R · PS Vita 移植](https://atspwang618.github.io/myvita.github.io/tsik-vita/)
 - **开源仓库**：[ATSPwang618/tsik-vita](https://github.com/ATSPwang618/tsik-vita)
 - **数据包**：可按下方说明自行整合，也可关注作者的 Telegram 群、互联网档案馆（Internet Archive）或 PSVitaLive 自制商店的相关信息。
-- **PSVitaAlive 收录申请**：[PR #212](https://github.com/VegettoSan/PSVitaAlive/pull/212)（已提交，尚未上架）。
+- **PSVitaAlive 商店**：[月姬 R · 商店页面](https://vegettosan.github.io/PSVitaAlive/app.html?title_id=KNIF00541)（现已上架）。
 - **视频演示**：[哔哩哔哩](https://b23.tv/PBUEnS1)
 
 ## 项目截图

@@ -17,7 +17,7 @@
 - **プロジェクトサイト**：[月姫 PS Vita 移植版](https://atspwang618.github.io/myvita.github.io/tsik-vita/)
 - **ソースコード**：[ATSPwang618/tsik-vita](https://github.com/ATSPwang618/tsik-vita)
 - **素材パック**：下記の手順でご自身で作成できます。作者の Telegram グループ、Internet Archive、PSVitaLive の自作ソフトストアでも関連情報を確認できます。
-- **PSVitaAlive への掲載申請**：[PR #212](https://github.com/VegettoSan/PSVitaAlive/pull/212)（申請済み、未掲載）。
+- **PSVitaAlive ストア**：[月姫のストアページ](https://vegettosan.github.io/PSVitaAlive/app.html?title_id=KNIF00541)（掲載されました）。
 - **デモ動画**：[Bilibili](https://b23.tv/PBUEnS1)
 
 ## スクリーンショット
