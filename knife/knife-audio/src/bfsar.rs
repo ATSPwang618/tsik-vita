@@ -285,7 +285,7 @@ impl SoundArchive {
         // the sound's initial volume (si + 8) is 96 (of 127) for every sound, streams too; the Switch output
         // (Astris capture) has a voice at the config volume times the pan law and an SE at sub_CA0 of its volume
         // with no 96 / 127 on either, so knife leaves it out everywhere
-        if let Some(fwav) = fwav { decode_fwav_file_bounded(&fwav) }
+        if let Some(fwav) = fwav { decode_fwav_file_bounded(fwav) }
         else { decode_fwav(fwar_wave(self.file(warc_file)?, wave_index as usize)?) }
     }
 
@@ -363,21 +363,22 @@ fn fwar_wave(d: &[u8], index: usize) -> Result<&[u8]> {
     d.get(start..start + size).context("FWAV out of range")
 }
 
-/// A file-backed wave is decoded to PCM only while its declared output stays bounded.
-/// Longer wave ambience needs a streaming FWAV API and is reported, never OOM-decoded.
-fn decode_fwav_file_bounded(data: &[u8]) -> Result<Pcm> {
-    const MAX_FRAMES: usize = 2_000_000;
-    let secs = sections(data, b"FWAV")?;
-    let (info, _) = *secs.get(&0x7000).context("FWAV INFO missing")?;
-    let body = info.checked_add(8).context("FWAV INFO overflow")?;
-    let frames = u32_(data, body + 12)? as usize;
-    let channels = u32_(data, body + 20)? as usize;
-    anyhow::ensure!(matches!(channels, 1 | 2) && frames <= MAX_FRAMES,
-        "FWAV PCM output exceeds Vita bounded decoder (frames={frames}, channels={channels})");
-    decode_fwav(data)
+#[path = "indexed_wave.rs"]
+mod indexed_wave;
+pub use indexed_wave::IndexedWave;
+pub(crate) use indexed_wave::WaveBlock;
+
+fn decode_fwav_file_bounded(data: Vec<u8>) -> Result<Pcm> {
+    decode_wave(std::borrow::Cow::Owned(data))
 }
 
 pub fn decode_fwav(d: &[u8]) -> Result<Pcm> {
+    decode_wave(std::borrow::Cow::Borrowed(d))
+}
+
+fn decode_wave(owner: std::borrow::Cow<'_, [u8]>) -> Result<Pcm> {
+    let file_backed = matches!(owner, std::borrow::Cow::Owned(_));
+    let d = owner.as_ref();
     let secs = sections(d, b"FWAV")?;
     let (info, _) = *secs.get(&0x7000).context("FWAV INFO missing")?;
     let (data, _) = *secs.get(&0x7001).context("FWAV DATA missing")?;
@@ -401,7 +402,7 @@ pub fn decode_fwav(d: &[u8]) -> Result<Pcm> {
     for ci in ref_table(d, b + 20)?.into_iter().flatten() {
         let sample_off = data.checked_add(8).and_then(|x| x.checked_add(i32_(d, ci + 4).ok()? as usize))
             .context("bad sample offset")?;
-        let sdata = d.get(sample_off..).context("bad sample offset")?;
+        anyhow::ensure!(sample_off <= d.len(), "bad sample offset");
         let mut coefs = [0i16; 16];
         let mut history = (0, 0);
         if encoding == 2 {
@@ -409,17 +410,30 @@ pub fn decode_fwav(d: &[u8]) -> Result<Pcm> {
             for (k, c) in coefs.iter_mut().enumerate() { *c = u16_(d, adpcm + k * 2)? as i16; }
             history = (u16_(d, adpcm + 34)? as i16, u16_(d, adpcm + 36)? as i16);
         }
-        channels[channel_count] = Some((sdata, coefs, history));
+        channels[channel_count] = Some((sample_off, coefs, history));
         channel_count += 1;
     }
     anyhow::ensure!(channel_count != 0, "FWAV without channels");
+    let loop_range = looping.then_some((loop_start, samples));
+    if file_backed {
+        anyhow::ensure!(!looping || loop_start < samples, "invalid FWAV loop");
+        // The PCM cap stays in force. Only long native-rate stereo DSP effects
+        // can use the compressed, independently seekable path.
+        if samples > 1_000_000 && encoding == 2 && rate == 48_000 && channel_count == 2 {
+            let wave = IndexedWave::build(owner.into_owned(), samples, channels.map(Option::unwrap))?;
+            return Ok(Pcm { sample_rate: rate, frames: Vec::new(), loop_range, mono: false,
+                wave: Some(std::sync::Arc::new(wave)) });
+        }
+        anyhow::ensure!(samples <= 2_000_000, "FWAV PCM output exceeds Vita bounded decoder (frames={samples}, channels={channel_count})");
+    }
     let mut frames = Vec::new();
     frames.try_reserve_exact(samples).context("FWAV PCM allocation")?;
     frames.resize(samples, [0.0; 2]);
-    for (channel, (sdata, coefs, history)) in channels.into_iter().flatten().enumerate() {
+    for (channel, (offset, coefs, history)) in channels.into_iter().flatten().enumerate() {
+        let sdata = &d[offset..];
         match encoding {
-            2 => decode_dsp_into(sdata, samples, &coefs, history,
-                |i, sample| frames[i][channel] = sample),
+            2 => { decode_dsp_into(sdata, samples, &coefs, history,
+                |i, sample| frames[i][channel] = sample); }
             1 => for (i, frame) in frames.iter_mut().enumerate() {
                 frame[channel] = u16_(sdata, i * 2).map(|v| v as i16 as f32 / 32768.0).unwrap_or(0.0);
             },
@@ -432,9 +446,10 @@ pub fn decode_fwav(d: &[u8]) -> Result<Pcm> {
         for frame in &mut frames { *frame = [frame[0] * std::f32::consts::FRAC_1_SQRT_2; 2]; }
     }
     Ok(Pcm {
+        wave: None,
         sample_rate: rate,
         frames,
-        loop_range: looping.then_some((loop_start, samples)),
+        loop_range,
         mono: channel_count == 1,
     })
 }
@@ -442,6 +457,35 @@ pub fn decode_fwav(d: &[u8]) -> Result<Pcm> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tsukihime_battle_sounds_fit_prepared_budget_and_match_full_decode() {
+        let Some(path) = std::env::var_os("TSIK_TEST_BFSAR") else { return; };
+        let archive = super::SoundArchive::open_file(std::path::Path::new(&path)).unwrap();
+        for (name, n) in [("wsd_moon_se03023",2366986), ("wsd_fate_se003",2922165),
+                          ("wsd_moon_se03016",1952773)] {
+            let pcm = archive.load_wave_sound(name).unwrap();
+            assert!(pcm.frames.is_empty(), "avoid a contiguous {n}-frame PCM");
+            assert_eq!(pcm.frame_count(), n);
+            let wave = pcm.wave.as_ref().unwrap();
+            let full = super::decode_fwav(&wave.data).unwrap();
+            assert_eq!((pcm.loop_range, pcm.sample_rate, pcm.mono),
+                (full.loop_range, full.sample_rate, full.mono));
+            assert_eq!(full.frames.len(), n);
+            let mut block = super::WaveBlock::default();
+            for (i, &frame) in full.frames.iter().enumerate() {
+                assert_eq!(wave.read(i, &mut block), frame, "{name} sample {i}");
+            }
+            for i in [n-1, 56, 0, 55, n/2, n-13, 14, 1] {
+                assert_eq!(wave.read(i, &mut block), full.frames[i]);
+            }
+            let bytes = pcm.resident_bytes();
+            assert!(bytes < 4 * 1024 * 1024);
+            eprintln!("{name}: matched {n} frames; bytes {bytes} vs {}; loop {:?}", n*8, pcm.loop_range);
+            let mut cache = crate::pcm_cache::PcmCache::new(bytes-1, 1);
+            assert!(!cache.insert(name.into(), Some(std::sync::Arc::new(pcm))));
+        }
+    }
+
     /// Run with KNIFE_WITCH_BFSAR=/absolute/path/witch.bfsar to compare real bytes.
     #[test]
     fn real_witch_file_backed_matches_full_archive_and_rejects_bad_bounds() {
@@ -468,7 +512,10 @@ mod tests {
             assert_eq!(a.volume, b.volume);
         }
         let long_wave = bounded.file_wave(1722, 0).unwrap();
-        assert!(super::decode_fwav_file_bounded(&long_wave).unwrap_err().to_string().contains("bounded decoder"));
+        match super::decode_fwav_file_bounded(long_wave) {
+            Ok(pcm) => assert!(pcm.wave.is_some() && pcm.frames.is_empty()),
+            Err(err) => assert!(err.to_string().contains("bounded decoder")),
+        }
         let sbody = 64 + 8;
         let str_tab = sbody + super::u32_(&bounded.data, sbody + 4).unwrap() as usize;
         let mut corrupt = bounded.data.clone();

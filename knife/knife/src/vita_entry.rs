@@ -568,10 +568,12 @@ fn run_game(log: &mut DevLog) -> Result<()> {
                 if s.slow > 0 || borrowed_frames > 0 || game.battle_pressure || t.groups > 0 {
                     log.event(&format!(concat!("STORY_WINDOW scene={} pc={}-{} frames={} wall_us={} fps={}.{} ",
                         "over33={} run={} peak_us={} update_us={} waiting={} borrowed={} sustained={} ",
-                        "groups={} stage_hits={} group_hits={} mask_hits={} clipped={} group_passes={} submit_us={}"),
+                        "groups={} stage_hits={} group_hits={} mask_hits={} clipped={} group_passes={} submit_us={} ",
+                        "pixel_hits={} prepare_us={} execute_us={} present_us={}"),
                         scene,s.pc0,s.pc1,s.frames,s.wall_us,s.fps10()/10,s.fps10()%10,s.slow,s.longest,
                         s.worst_us,s.update_us,s.waiting,borrowed_frames,s.sustained(),
-                        t.groups,t.stage_hits,t.reused,t.mask_hits,t.clipped,t.passes,t.submit_us));
+                        t.groups,t.stage_hits,t.reused,t.mask_hits,t.clipped,t.passes,t.submit_us,
+                        t.pixel_hits,t.phases_us[0],t.phases_us[1],t.phases_us[2]));
                 }
                 borrowed_frames = 0;
             }

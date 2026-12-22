@@ -299,12 +299,12 @@ struct PcmSound {
 
 impl PcmSound {
     /// The source frame at `i`, following the loop (silence before the start and after a one-shot's end).
-    fn at(&self, i: i64) -> [f32; 2] {
+    fn at(&self, i: i64, block: &mut bfsar::WaveBlock) -> [f32; 2] {
         if self.partial {
             let j = i - self.base as i64;
             return usize::try_from(j).ok().and_then(|j| self.pcm.frames.get(j).copied()).unwrap_or([0.0; 2]);
         }
-        let n = self.pcm.frames.len() as i64;
+        let n = self.pcm.frame_count() as i64;
         if i < 0 || n == 0 {
             return [0.0, 0.0];
         }
@@ -321,23 +321,26 @@ impl PcmSound {
         } else {
             i.rem_euclid(n)
         };
-        self.pcm.frames[i as usize]
+        match &self.pcm.wave {
+            Some(wave) => wave.read(i as usize, block),
+            None => self.pcm.frames[i as usize],
+        }
     }
 
-    fn sample(&self, rate: f64) -> [f32; 2] {
+    fn sample(&self, rate: f64, block: &mut bfsar::WaveBlock) -> [f32; 2] {
         let base = self.pos.floor();
         let frac = self.pos - base;
         let base = base as i64;
         if rate == 1.0 && frac == 0.0 {
-            return self.at(base);
+            return self.at(base, block);
         }
-        let Some(k) = &self.kernel else { return self.at(base) };
+        let Some(k) = &self.kernel else { return self.at(base, block) };
         let w = 2 * HALF_TAPS;
         let ph = ((frac * PHASES as f64).round() as usize).min(PHASES);
         let row = &k.table[ph * w..(ph + 1) * w];
         let mut acc = [0f32; 2];
         for (j, &t) in row.iter().enumerate() {
-            let s = self.at(base + j as i64 + 1 - HALF_TAPS as i64);
+            let s = self.at(base + j as i64 + 1 - HALF_TAPS as i64, block);
             acc[0] += s[0] * t;
             acc[1] += s[1] * t;
         }
@@ -377,7 +380,9 @@ impl PcmSound {
         if rate != 1.0 && self.kernel.as_ref().is_none_or(|k| k.step != rate) {
             self.kernel = Some(Kernel::new(rate));
         }
-        let n = self.pcm.frames.len();
+        let n = self.pcm.frame_count();
+        // Scratch belongs to this callback, not the shared clip or another voice.
+        let mut block = bfsar::WaveBlock::default();
         let pan = pan_matrix(self.pcm.mono, c.pan);
         for index in 0..len {
             if self.done || c.stop_now {
@@ -413,7 +418,7 @@ impl PcmSound {
                     continue;
                 }
             }
-            let s = self.sample(rate);
+            let s = self.sample(rate, &mut block);
             let v = c.curve.apply(c.volume.value() * c.gain);
             emit(index, [(s[0] * pan[0][0] + s[1] * pan[1][0]) * v, (s[0] * pan[0][1] + s[1] * pan[1][1]) * v]);
             self.pos += rate;
@@ -633,7 +638,7 @@ mod tests {
             let v = (2.0 * std::f64::consts::PI * f * i as f64 / 48_000.0).sin() as f32;
             [v, v]
         });
-        let pcm = Arc::new(Pcm { sample_rate: 48_000, frames: frames.collect(), loop_range: None, mono: false });
+        let pcm = Arc::new(Pcm { wave: None, sample_rate: 48_000, frames: frames.collect(), loop_range: None, mono: false });
         let rate = 48_000.0 / 44_100.0;
         let mut s = PcmSound {
             pcm,
@@ -659,7 +664,7 @@ mod tests {
         for _ in 0..40_000 {
             if s.pos > 100.0 {
                 let want = (2.0 * std::f64::consts::PI * f * s.pos / 48_000.0).sin();
-                let got = s.sample(rate)[0] as f64;
+                let got = s.sample(rate, &mut bfsar::WaveBlock::default())[0] as f64;
                 err += (got - want).powi(2);
                 sig += want * want;
             }

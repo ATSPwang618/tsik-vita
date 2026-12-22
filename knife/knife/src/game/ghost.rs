@@ -56,6 +56,20 @@ fn ramp(p: f32, frame: i32) -> f32 {
     (p + ((frame as f32 * 90.0 * 0.125 / 60.0) as i32) as f32).min(0.0)
 }
 
+/// The shifted opaque draw replaces every interior pixel. Retain the original
+/// unshifted image only in the two exposed strips, padded by two native pixels
+/// for subpixel rasterization. Both strips still sample original screen UVs.
+#[cfg(any(test, all(target_os = "vita", feature = "tsukihime")))]
+fn ghost_edges([w,h]: [f32;2], [dx,dy]: [f32;2], [sx,sy]: [f32;2]) -> Option<[[f32;4];2]> {
+    if ![w,h,sx,sy].iter().all(|v| v.is_finite() && *v > 0.) { return None; }
+    let x = ((dx.abs()/sx).ceil()+2.)*sx;
+    let y = ((dy.abs()/sy).ceil()+2.)*sy;
+    if !(x < w && y < h) { return None; }
+    let left = if dx >= 0. { 0. } else { w-x };
+    let top = if dy >= 0. { 0. } else { h-y };
+    Some([[left,0.,left+x,h], [0.,top,w,top+y]])
+}
+
 impl Ghost {
     fn reset_phase(&mut self, init: f32) {
         self.frame = 0;
@@ -218,7 +232,20 @@ impl Ghost {
             // shader 2 (noalpha) without blending: the unshifted frame, then the shifted one over it
             let base = Quad { blend: Blend::Opaque, ..Quad::rect(src.tex.clone(), full, col) };
             let shifted = Quad { blend: Blend::Opaque, ..Quad::rect(src.tex.clone(), [ox, oy, w, h], col) };
-            r.draw(enc, chan, None, &[base, shifted]);
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            let edges = {
+                let [pw,ph] = chan.tex.physical_size();
+                ghost_edges([w,h], [ox,oy], [w/pw as f32,h/ph as f32])
+            };
+            #[cfg(not(all(target_os = "vita", feature = "tsukihime")))]
+            let edges: Option<[[f32;4];2]> = None;
+            if let Some(rects) = edges {
+                let [x_edge, y_edge] = rects.map(|[l,t,r,b]| Quad { blend: Blend::Opaque,
+                    ..Quad::rect(src.tex.clone(), [l,t,r-l,b-t], col).with_uv_rect(l/w,t/h,r/w,b/h) });
+                r.draw(enc, chan, None, &[x_edge, y_edge, shifted]);
+            } else {
+                r.draw(enc, chan, None, &[base, shifted]);
+            }
             // red replaces the result (blend 8), green and blue add (blend 30: SrcAlpha / One)
             let blend = if c == 0 { Blend::Opaque } else { Blend::Add };
             r.draw(enc, out, None, &[Quad { blend, ..Quad::rect(chan.tex.clone(), full, col) }]);
@@ -232,6 +259,29 @@ impl Ghost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shifted_opaque_channels_retain_every_uncovered_edge_including_fractional_shifts() {
+        for scale in [1., 2., 4.] {
+            for dx in [-7.5, -0.01, 0., 0.25, 6.9] {
+                for dy in [-3.7, 0., 2.5] {
+                    let [w,h] = [96.,54.];
+                    let edges = ghost_edges([w,h], [dx,dy], [scale;2]).unwrap();
+                    for y in 0..(h/scale) as usize {
+                        for x in 0..(w/scale) as usize {
+                            let x = (x as f32 + 0.5) * scale;
+                            let y = (y as f32 + 0.5) * scale;
+                            if x < dx || y < dy || x >= w+dx || y >= h+dy {
+                                assert!(edges.iter().any(|&[l,t,r,b]| x >= l && x < r && y >= t && y < b));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(ghost_edges([96.,54.], [f32::NAN,0.], [2.;2]).is_none());
+        assert!(ghost_edges([96.,54.], [99.,0.], [2.;2]).is_none());
+    }
 
     #[test]
     fn amplitude_and_angle_follow_sub_2f910() {

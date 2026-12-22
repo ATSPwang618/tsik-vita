@@ -387,11 +387,16 @@ pub(super) struct Battle {
     current: Vec<u64>,
     prefix: super::producer_reuse::Memo,
     final_pair: Option<[super::producer_reuse::Memo; 2]>,
+    // Exact, independent, fully cleared pixel producers. These memos own no surfaces.
+    first_pixels: super::producer_reuse::Memo,
+    first_clip: Option<[u32; 4]>,
+    last_pixels: super::producer_reuse::Memo,
 }
 
 #[derive(Default)]
 pub(super) struct BattleStats {
     pub reused: usize,
+    pub pixel_hits: usize,
     pub clipped: usize,
 }
 
@@ -426,6 +431,7 @@ impl Battle {
         let mut words = 0;
         let mut inputs = Vec::new();
         let mut stable_inputs = 0;
+        let mut pixel_keys = [(0,0); 8];
         for action in &plan.actions {
             match action {
                 Action::Stage(q) => {
@@ -436,9 +442,14 @@ impl Battle {
                 Action::Composite(i, Blend::Alpha, alpha, _) => {
                     let start = words;
                     key.extend([1, u64::from(alpha.to_bits())]);
-                    for quads in &plan.producers[*i] {
+                    for (kind, quads) in plan.producers[*i].iter().enumerate() {
+                        let begin = key.len();
                         key.push(quads.len() as u64);
                         for q in quads { q.append_sized_render_key(key); inputs.push(q); }
+                        if kind == 0 {
+                            key.push(key[0]); // profile also belongs to the independent pixel key
+                            pixel_keys[*i] = (begin, key.len());
+                        }
                     }
                     if stable == *i && self.previous.get(start..key.len()) == Some(&key[start..]) {
                         stable += 1;
@@ -462,6 +473,17 @@ impl Battle {
             stats.reused = stable;
             clear = None;
         }
+        // A moving first group defeats prefix reuse. Keep the final pixel image
+        // on its mandatory owner by routing intervening writes through idle scene.
+        // Conversely, when the last group moves, scene can hold the first pixels
+        // across changes of mask/opacity. Never borrow a live prefix surface.
+        let independent = stable == 0 && opt::enabled(opt::PRODUCER_REUSE);
+        let pixel_key = |i: usize| { let (a,b) = pixel_keys[i]; &key[a..b] };
+        let keep_last = independent && self.last_pixels.matches(pixel_key(groups-1), &pair[0]);
+        // For two independent groups the first pixel owner is scene, the last
+        // is pair[0]. Produce the latter before the first stage draw. When both
+        // masks hit, the composites stay in a single ordered stage pass.
+        let ahead = independent && groups == 2 && !keep_last;
         let mut done = 0;
         for action in &plan.actions {
             match action {
@@ -476,14 +498,42 @@ impl Battle {
                         producer_clip(masks, logical, physical)
                             .filter(|&rect| has_off_mask_draw(pixels, rect, logical, physical))
                     } else { None };
-                    stats.clipped += usize::from(clip.is_some());
-                    // Moving pixel results would evict both stable masks in the
-                    // two-entry profile. Keep the mandatory pixel owner instead.
-                    cache.draw_with_clip(r, enc, pair, 0, true, pixels, false, clip, false, None);
-                    cache.draw(r, enc, pair, 1, true, masks, true);
+                    let on_scene = independent && done < groups && (done == 1 || keep_last);
+                    let reuse = (done == groups && keep_last) || (on_scene && done == 1
+                        && self.first_clip == clip && self.first_pixels.matches(pixel_key(*i), scene));
+                    if reuse {
+                        stats.pixel_hits += 1;
+                    } else {
+                        stats.clipped += usize::from(clip.is_some());
+                        if on_scene {
+                            r.try_draw_group_cached_producer(enc, scene, pixels, clip)
+                                .expect("recording independent battle pixels");
+                        } else if !ahead {
+                            cache.draw_with_clip(r, enc, pair, 0, true, pixels, false, clip, false, None);
+                        }
+                        if independent && (done == 1 || done == groups) {
+                            let refs: Vec<_> = pixels.iter().collect();
+                            if done == 1 {
+                                self.first_clip = clip;
+                                self.first_pixels.commit(pixel_key(*i).to_vec(), &refs, scene);
+                            } else {
+                                self.last_pixels.commit(pixel_key(*i).to_vec(), &refs, &pair[0]);
+                            }
+                        }
+                    }
+                    // With only two cached surfaces, admitting every intermediate
+                    // mask evicts the final mask before its next use. Repaint the
+                    // middle groups on the transient owner, not the cached tail.
+                    let cache_mask = done == stats.reused + 1 || done == groups
+                        || groups <= knife_perf::memory_budget::GPU_GROUP_ENTRIES;
+                    cache.draw(r, enc, pair, 1, true, masks, cache_mask);
+                    if ahead && done == 1 {
+                        cache.draw(r, enc, pair, 0, true, &plan.producers[1][0], false);
+                    }
                     r.draw(enc, stage, clear.take(), &run);
                     run.clear();
-                    r.try_group_composite(enc, stage, &pair[0], &pair[1], Blend::Alpha, *alpha)
+                    let pixel = if on_scene { scene } else { &pair[0] };
+                    r.try_group_composite(enc, stage, pixel, &pair[1], Blend::Alpha, *alpha)
                         .expect("recording fused battle composite");
                     if !hit && done == stable && opt::enabled(opt::PRODUCER_REUSE) {
                         r.copy_target(enc, stage, scene);

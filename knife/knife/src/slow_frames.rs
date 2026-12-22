@@ -6,6 +6,7 @@
 pub struct BattleTotals {
     pub groups: usize, pub stage_hits: usize, pub reused: usize, pub clipped: usize,
     pub mask_hits: usize, pub passes: usize, pub submit_us: u64,
+    pub pixel_hits: usize, pub phases_us: [u64; 3],
 }
 
 #[derive(Default, Debug)]

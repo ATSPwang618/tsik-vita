@@ -29,7 +29,7 @@ impl PcmCache {
         Some(result)
     }
     pub fn insert(&mut self, key: String, pcm: Option<Arc<Pcm>>) -> bool {
-        let charge = pcm.as_ref().map_or(0, |pcm| pcm.frames.capacity().saturating_mul(size_of::<[f32; 2]>()));
+        let charge = pcm.as_ref().map_or(0, |pcm| pcm.resident_bytes());
         if charge > self.limit || self.max_entries == 0 || self.entries.try_reserve(1).is_err() { return false; }
         if let Some(at) = self.entries.iter().position(|entry| entry.key == key) {
             if !self.entries[at].idle() { return false; }
@@ -71,7 +71,7 @@ mod tests {
     fn sound(capacity: usize) -> Arc<Pcm> {
         let mut frames = Vec::with_capacity(capacity);
         frames.push([0.25, -0.25]);
-        Arc::new(Pcm { sample_rate: 48_000, frames, loop_range: None, mono: false })
+        Arc::new(Pcm { wave: None, sample_rate: 48_000, frames, loop_range: None, mono: false })
     }
     #[test]
     fn sound_cache_bounds_allocated_capacity_and_evicts_cold_effects_before_256_names() {

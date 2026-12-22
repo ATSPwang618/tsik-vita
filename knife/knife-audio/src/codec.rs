@@ -45,7 +45,7 @@ fn decode_ogg_part(data: &[u8], from: usize, to: usize) -> Result<(usize, Pcm)> 
     let keep = from.saturating_add(pre_skip);
     let stop = to.saturating_add(pre_skip).min(end).max(keep.min(end));
     if keep >= stop {
-        return Ok((from, Pcm { sample_rate: 48_000, frames: Vec::new(), loop_range: None, mono: channels == 1 }));
+        return Ok((from, Pcm { wave: None, sample_rate: 48_000, frames: Vec::new(), loop_range: None, mono: channels == 1 }));
     }
     let roll = keep.saturating_sub(48_000);
     let ch = if channels == 1 { opus::Channels::Mono } else { opus::Channels::Stereo };
@@ -69,12 +69,14 @@ fn decode_ogg_part(data: &[u8], from: usize, to: usize) -> Result<(usize, Pcm)> 
         }
         pos += n;
     }
-    Ok((from, Pcm { sample_rate: 48_000, frames, loop_range: None, mono: channels == 1 }))
+    Ok((from, Pcm { wave: None, sample_rate: 48_000, frames, loop_range: None, mono: channels == 1 }))
 }
 
 /// Decoded interleaved stereo audio.
 #[derive(Clone, Debug, Default)]
 pub struct Pcm {
+    /// Long file-backed DSP effects retain the compressed owner instead of stereo floats.
+    pub wave: Option<std::sync::Arc<crate::bfsar::IndexedWave>>,
     pub sample_rate: u32,
     /// Stereo frames (left, right).
     pub frames: Vec<[f32; 2]>,
@@ -82,6 +84,16 @@ pub struct Pcm {
     pub loop_range: Option<(usize, usize)>,
     /// a mono source (both sides already at 1 / sqrt 2): nn::atk pans its one channel
     pub mono: bool,
+}
+
+impl Pcm {
+    pub fn frame_count(&self) -> usize {
+        self.wave.as_ref().map_or(self.frames.len(), |w| w.samples)
+    }
+    pub fn resident_bytes(&self) -> usize {
+        self.frames.capacity().saturating_mul(size_of::<[f32; 2]>())
+            .saturating_add(self.wave.as_ref().map_or(0, |w| w.bytes()))
+    }
 }
 
 fn u32le(d: &[u8], o: usize) -> Result<u32> {
@@ -156,6 +168,7 @@ pub fn decode_nopus_part(data: &[u8], from: usize, to: usize) -> Result<(usize, 
     Ok((
         from,
         Pcm {
+            wave: None,
             sample_rate,
             frames,
             loop_range: None,
@@ -175,7 +188,7 @@ pub fn decode_dsp(data: &[u8], samples: usize, coefs: &[i16; 16], hist: (i16, i1
 pub(crate) fn decode_dsp_into(
     data: &[u8], samples: usize, coefs: &[i16; 16], hist: (i16, i16),
     mut store: impl FnMut(usize, f32),
-) {
+) -> (i16, i16) {
     let (mut h1, mut h2) = (hist.0 as i32, hist.1 as i32);
     let mut i = 0;
     'frames: for frame in data.chunks(8) {
@@ -198,6 +211,7 @@ pub(crate) fn decode_dsp_into(
             }
         }
     }
+    (h1 as i16, h2 as i16)
 }
 
 #[cfg(test)]

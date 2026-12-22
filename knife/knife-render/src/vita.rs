@@ -1044,6 +1044,8 @@ pub struct Renderer {
     device: Rc<Device>,
     backdrops: HashMap<[u32; 2], Rc<NativeTexture>>,
     command_reuse: RefCell<Vec<Command>>,
+    #[cfg(target_os = "vita")]
+    pub last_submit_phases_us: [u64; 3],
     vertex_reuse: Rc<RefCell<VertexBuffers>>,
     soft_lut: Rc<NativeTexture>,
     pub bc_supported: bool,
@@ -1217,6 +1219,8 @@ impl Renderer {
             device,
             backdrops: HashMap::new(),
             command_reuse: RefCell::new(Vec::new()),
+            #[cfg(target_os = "vita")]
+            last_submit_phases_us: [0; 3],
             vertex_reuse: Rc::new(RefCell::new(VertexBuffers::default())),
             soft_lut,
             bc_supported: false,
@@ -3009,10 +3013,17 @@ impl Renderer {
         #[cfg(target_os = "vita")]
         let exec_start = profile.then(std::time::Instant::now);
         coverage::before_submit(&mut encoder.commands, encoder.coverage_id);
-        execute_with_admission(&self.device, &encoder.commands, &mut admit)?;
+        #[cfg(target_os = "vita")]
+        let started = std::time::Instant::now();
+        prepare_deferred(&self.device, &encoder.commands, None, &mut admit).context(FramePreparationError)?;
+        #[cfg(target_os = "vita")]
+        let prepared = std::time::Instant::now();
+        execute_prepared(&self.device, &encoder.commands)?;
         coverage::finish(&encoder.commands, encoder.coverage_id, true);
         #[cfg(target_os = "vita")]
         if let Some(start) = exec_start { frame_metrics::add(&frame_metrics::EXEC_US, start); }
+        #[cfg(target_os = "vita")]
+        let executed = std::time::Instant::now();
         if !self.hidden {
             let id = canvas.tex.native.resident_id()?;
             #[cfg(target_os = "vita")]
@@ -3023,6 +3034,12 @@ impl Renderer {
         }
         #[cfg(target_os = "vita")]
         if profile { frame_metrics::FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+        #[cfg(target_os = "vita")]
+        {
+            // CPU wall times including native waits. No extra GPU fence.
+            self.last_submit_phases_us = [(prepared-started).as_micros() as u64,
+                (executed-prepared).as_micros() as u64, executed.elapsed().as_micros() as u64];
+        }
         if knife_perf::optimizations::enabled(knife_perf::optimizations::COMPACT_STREAM) {
             // Native submission has copied vertices; resource owners are retired by native completion.
             let mut commands = std::mem::take(&mut encoder.commands);
@@ -3524,6 +3541,11 @@ fn execute(device: &Device, commands: &[Command]) -> Result<()> {
     })
 }
 
+fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut FrameAdmission<'_>) -> Result<()> {
+    prepare_deferred(device, commands, None, admit).context(FramePreparationError)?;
+    execute_prepared(device, commands)
+}
+
 #[cfg(any(test, all(target_os = "vita", feature = "assets-540p")))]
 #[path = "wait_screen.rs"]
 mod wait_screen;
@@ -3665,8 +3687,7 @@ fn scene_kind(target: &NativeTexture) -> u32 {
     0
 }
 
-fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut FrameAdmission<'_>) -> Result<()> {
-    prepare_deferred(device, commands, None, admit).context(FramePreparationError)?;
+fn execute_prepared(device: &Device, commands: &[Command]) -> Result<()> {
     // Preparation may submit nested bake batches. Reserve this complete batch
     // afterwards, including the final display clear and six present vertices.
     let mut basic_quads = 2usize;

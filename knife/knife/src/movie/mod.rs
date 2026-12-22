@@ -229,6 +229,7 @@ pub fn decode_audio(path: &Path) -> Option<Pcm> {
         .map_err(|e| tracing::warn!("{}: {e:#}", path.display()))
         .ok()?;
     (!frames.is_empty()).then_some(Pcm {
+        wave: None,
         sample_rate,
         frames,
         loop_range: None,

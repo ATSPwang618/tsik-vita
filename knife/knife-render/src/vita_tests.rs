@@ -3611,6 +3611,97 @@ fn battle_groups_match_original_stage_and_inherited_pair_through_motion_and_reco
     }
 }
 
+#[test]
+fn battle_independent_pixels_survive_motion_but_not_changed_inputs_or_writes() {
+    use knife_perf::optimizations as opt;
+    use group_batch::Draw::*;
+    let _opts = OptimizationScope::set(opt::GROUP_FUSED | opt::PRODUCER_REUSE | opt::GROUP_BOUNDS);
+    for groups in [2, 4] {
+        let (mut r, control) = setup();
+        control.borrow_mut().shader_capabilities = 1 << 15;
+        let [stage, scene, a, b, input] = ["stage", "scene", "pixel", "mask", "input"]
+            .map(|name| r.create_scene_target(1920,1080,name));
+        let mut pair = [a,b];
+        let mut cache = group_cache::Cache::default();
+        let mut battle = group_batch::Battle::default();
+        for tick in 0..7 {
+            let mut enc = r.encoder();
+            cache.begin_frame();
+            if tick == 2 { input.tex.native.changed(); }
+            if tick == 4 {
+                let target = if groups == 2 { &pair[0] } else { &scene };
+                target.tex.native.changed();
+            }
+            let before = pair[0].tex.render_identity();
+            let phase = (tick + 1) as f32 * 0.1;
+            let mut draws = battle_frame(&r, groups, phase, 0);
+            let fixed = if groups == 2 { 1 } else { 0 };
+            for i in 0..groups {
+                if let Pixel { quad, .. } = &mut draws[4*i+2] {
+                    if i == fixed { quad.tex = input.tex.clone(); quad.color[0] = 1.; }
+                    else { quad.color[0] = phase; }
+                }
+            }
+            if let Composite { alpha, .. } = &mut draws[3] { *alpha = phase; }
+            if let Mask { quad, .. } = &mut draws[1] { quad.color[3] = phase; }
+            let stats = battle.render(&mut r, &mut enc, &stage, &mut pair, &scene, &mut cache,
+                [0.,0.,0.,1.], draws).unwrap();
+            let hits = usize::from(!matches!(tick,0|2|4));
+            let paints = enc.commands.iter().filter(|c| matches!(c, Command::Draw { textures, .. }
+                if textures[0].as_ref().is_some_and(|s|Rc::ptr_eq(s, &input.tex.native)))).count();
+            assert_eq!(paints, 1-hits, "independent group {fixed}, tick {tick}");
+            assert_eq!(stats.reused, 0, "the dynamic stage must still be composited");
+            assert_eq!(enc.commands.iter().filter(|c|matches!(c, Command::Draw { shader:EffectShader::GroupComposite, .. })).count(), groups);
+            assert_eq!(pair[0].tex.render_identity() == before, groups == 2 && hits == 1);
+            if tick > 0 { assert!(cache.frame_mask_hits >= 1, "keep final mask despite moving inputs"); }
+            assert!(cache.bytes() <= knife_perf::memory_budget::GPU_GROUP_BYTES);
+            r.try_present(enc, &stage).unwrap();
+        }
+    }
+}
+
+#[test]
+fn moving_double_group_with_warm_masks_needs_one_stage_pass() {
+    use knife_perf::optimizations as opt;
+    let _opts = OptimizationScope::set(opt::GROUP_FUSED | opt::PRODUCER_REUSE | opt::GROUP_BOUNDS);
+    let (mut r, control) = setup();
+    control.borrow_mut().shader_capabilities = 1 << 15;
+    let [stage, scene, x, y, a, b, old] = ["stage", "scene", "x", "y", "pixel", "mask", "old"]
+        .map(|name| r.create_scene_target(1920,1080,name));
+    let original = [x,y];
+    let mut pair = [a,b];
+    let mut cache = group_cache::Cache::default();
+    let mut battle = group_batch::Battle::default();
+    let mut expected = HashMap::new();
+    let mut actual = HashMap::new();
+    for tick in 1..5 {
+        cache.begin_frame();
+        let frame = |r: &Renderer| {
+            let mut draws = battle_frame(r, 2, tick as f32 * 0.1, 0);
+            if let group_batch::Draw::Pixel {quad,..} = &mut draws[6] { quad.color[1] = tick as f32 * 0.1; }
+            draws
+        };
+        let mut baseline = r.encoder();
+        let draws = frame(&r);
+        record_original_group_stream(&mut r,&mut baseline,&old,&original,&scene,draws);
+        quantized_graph(&baseline.commands, &mut expected);
+        r.try_present(baseline, &old).unwrap();
+        let mut enc = r.encoder();
+        let draws = frame(&r);
+        battle.render(&mut r,&mut enc,&stage,&mut pair,&scene,&mut cache,[0.,0.,0.,1.],draws).unwrap();
+        quantized_graph(&enc.commands, &mut actual);
+        for (left,right) in [(&old,&stage),(&original[0],&pair[0]),(&original[1],&pair[1])] {
+            assert_eq!(expected[&left.tex.render_identity().0], actual[&right.tex.render_identity().0]);
+        }
+        if tick >= 2 {
+            assert_eq!(cache.frame_mask_hits,2);
+            assert_eq!(r.vita_target_passes(&enc,&stage).unwrap(),1);
+            assert_eq!(enc.vita_recorded_passes(),3);
+        }
+        r.try_present(enc,&stage).unwrap();
+    }
+}
+
 fn group_batch_frame(r:&Renderer,phase:f32)->Vec<group_batch::Draw> {
     let full=[0.,0.,CANVAS_W as f32,CANVAS_H as f32];
     let mut out=Vec::new();

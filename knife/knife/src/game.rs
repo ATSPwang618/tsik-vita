@@ -6835,6 +6835,7 @@ impl Game {
             if stream && let Some(stats) = self.battle_groups.render(r, enc, &self.stage_rt,
                 self.group_rt.as_mut().unwrap(), &self.scene_rt, &mut self.group_cache, [b,b,b,1.0], batch()) {
                 self.battle_totals.reused += stats.reused;
+                self.battle_totals.pixel_hits += stats.pixel_hits;
                 self.battle_totals.clipped += stats.clipped;
                 return;
             }
@@ -7642,7 +7643,12 @@ impl Game {
                     }.map(|_| true)
                 })?;
                 #[cfg(feature = "tsukihime")]
-                { self.battle_totals.submit_us += submit.elapsed().as_micros() as u64; }
+                {
+                    self.battle_totals.submit_us += submit.elapsed().as_micros() as u64;
+                    for (total, elapsed) in self.battle_totals.phases_us.iter_mut().zip(r.last_submit_phases_us) {
+                        *total += elapsed;
+                    }
+                }
             }
             #[cfg(not(target_os = "vita"))]
             r.present(enc, &self.canvas);

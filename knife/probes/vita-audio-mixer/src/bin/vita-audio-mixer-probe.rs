@@ -50,6 +50,7 @@ mod vita {
         .map_err(|e| e.to_string())?;
         let mut audio = Audio::try_new()?;
         let pcm = Arc::new(Pcm {
+            wave: None,
             sample_rate: 48_000,
             frames: vec![[0.04, 0.02]; 960],
             loop_range: None,

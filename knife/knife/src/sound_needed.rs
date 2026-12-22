@@ -37,7 +37,7 @@ fn bounded_stream(path: &Path) -> Result<Pcm> {
     // truncated into a shorter supposedly successful sound.
     let (_, pcm) = codec::decode_stream_part(&bytes, 0, FRAME_LIMIT + 1)?;
     anyhow::ensure!(pcm.frames.len() <= FRAME_LIMIT
-        && pcm.frames.capacity().saturating_mul(8) <= PCM_LIMIT, "sound PCM exceeds 16 MiB");
+        && pcm.resident_bytes() <= PCM_LIMIT, "sound PCM exceeds 16 MiB");
     Ok(pcm)
 }
 
@@ -49,7 +49,7 @@ impl Assets {
             let scope = Scope::new(Metric::SoundEffectDecode);
             let result = sar.load_wave_sound(&format!("wsd_{}", job.key))
                 .or_else(|error| if Self::audio_allocation_failed(&error) { Err(error) }
-                    else { sar.load_wave_sound(&job.key) })
+                    else { sar.load_wave_sound(&job.key).with_context(|| format!("primary: {error:#}")) })
                 .or_else(|error| if Self::audio_allocation_failed(&error) { Err(error) }
                     else {
                         // BFSAR is the primary source. The main-thread job
@@ -57,15 +57,18 @@ impl Assets {
                         // and .ogg/.opus choice run here, only after failure.
                         let relative = format!("stream/{}.opus", job.name);
                         let path = streams.resolve(&relative, true)
-                            .with_context(|| format!("sound {} absent from archive and stream profile", job.name))?;
+                            .with_context(|| format!("sound {}: {error:#}; no stream fallback", job.name))?;
                         bounded_stream(&path)
                     })
                 .and_then(|pcm| {
-                    anyhow::ensure!(pcm.frames.capacity().saturating_mul(8) <= PCM_LIMIT,
+                    anyhow::ensure!(pcm.resident_bytes() <= PCM_LIMIT,
                         "sound PCM exceeds existing 16 MiB owner budget");
+                    if pcm.wave.is_some() {
+                        tracing::info!("FWAV indexed name={} frames={} bytes={}", job.name, pcm.frame_count(), pcm.resident_bytes());
+                    }
                     Ok(Arc::new(pcm))
                 });
-            let bytes = result.as_ref().map_or(0, |pcm| pcm.frames.len() as u64 * 8);
+            let bytes = result.as_ref().map_or(0, |pcm| pcm.resident_bytes() as u64);
             scope.finish_hot(&job.name, bytes, u64::from(result.is_ok()));
             DecodedSound { key: job.key, result }
         }) {
@@ -86,7 +89,7 @@ impl Assets {
     }
     fn prepared_sound_bytes(&self) -> usize {
         self.sound_prepared.values().filter_map(Option::as_ref)
-            .map(|pcm| pcm.frames.capacity().saturating_mul(8)).sum()
+            .map(|pcm| pcm.resident_bytes()).sum()
     }
     fn sound_prepared_gauges(&self) {
         // These are pinned logical owners, often shared with PCM cache/mixer.
@@ -96,7 +99,7 @@ impl Assets {
     }
     fn pin_sound(&mut self, key: String, pcm: Option<Arc<Pcm>>) -> bool {
         if self.sound_prepared.contains_key(&key) { return true; }
-        let bytes = pcm.as_ref().map_or(0, |pcm| pcm.frames.capacity().saturating_mul(8));
+        let bytes = pcm.as_ref().map_or(0, |pcm| pcm.resident_bytes());
         if self.sound_prepared.len() >= PREPARED_ENTRIES || self.prepared_sound_bytes().saturating_add(bytes) > PCM_LIMIT {
             tracing::warn!(name=%key, "sound preparation cohort exceeds 16 MiB/24 owners; current effect skipped");
             knife_perf::add(Metric::SoundDemandFailed, bytes as u64, 1);

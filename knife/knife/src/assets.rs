@@ -2551,11 +2551,17 @@ impl Assets {
         let decode = Scope::new(Metric::SoundEffectDecode);
         let res = self.sound_pcm(|| self.sar.load_wave_sound(&format!("wsd_{key}"))
             .or_else(|error| if Self::audio_allocation_failed(&error) { Err(error) }
-                else { self.sar.load_wave_sound(&key) })
+                else { self.sar.load_wave_sound(&key).with_context(|| format!("primary: {error:#}")) })
             .or_else(|error| if Self::audio_allocation_failed(&error) { Err(error) }
-                else { self.load_stream_file(&format!("stream/{name}.opus")) }));
+                else { self.load_stream_file(&format!("stream/{name}.opus"))
+                    .with_context(|| format!("archive: {error:#}; stream fallback failed")) }));
         let pcm = match res {
-            Ok(p) => Some(Arc::new(p)),
+            Ok(p) => {
+                if p.wave.is_some() {
+                    tracing::info!("FWAV indexed name={name} frames={} bytes={}", p.frame_count(), p.resident_bytes());
+                }
+                Some(Arc::new(p))
+            }
             Err(e) => {
                 tracing::warn!("sound {name}: {e:#}");
                 // Memory pressure is transient; do not permanently negative-cache it.
@@ -2563,7 +2569,7 @@ impl Assets {
                 None
             }
         };
-        decode.finish_hot(name, pcm.as_ref().map_or(0, |pcm| pcm.frames.len() as u64 * 8), u64::from(pcm.is_some()));
+        decode.finish_hot(name, pcm.as_ref().map_or(0, |pcm| pcm.resident_bytes() as u64), u64::from(pcm.is_some()));
         self.sounds.borrow_mut().insert(key, pcm.clone());
         pcm
     }
@@ -2583,7 +2589,7 @@ impl Assets {
                 None
             }
         };
-        decode.finish_hot(&key, pcm.as_ref().map_or(0, |pcm| pcm.frames.len() as u64 * 8), u64::from(pcm.is_some()));
+        decode.finish_hot(&key, pcm.as_ref().map_or(0, |pcm| pcm.resident_bytes() as u64), u64::from(pcm.is_some()));
         self.sounds.borrow_mut().insert(key, pcm.clone());
         pcm
     }

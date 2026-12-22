@@ -1226,6 +1226,7 @@ mod tests {
 
     fn pcm(frames: &[[f32; 2]]) -> Arc<Pcm> {
         Arc::new(Pcm {
+            wave: None,
             sample_rate: 48000,
             frames: frames.to_vec(),
             loop_range: None,
