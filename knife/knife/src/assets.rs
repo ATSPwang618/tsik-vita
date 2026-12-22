@@ -179,6 +179,8 @@ impl Pixels {
 
 /// An image `Assets::decode_async` read on a worker thread.
 pub struct Decoded {
+    #[cfg(target_os = "vita")]
+    _large: Option<crate::prefetch_limit::Large>,
     #[cfg(target_os="vita")]
     demanded:bool,
     key: String,
@@ -206,8 +208,20 @@ struct ImageJob {
 // (960x1080) still exceed the RGBA allowance and stay demand-loaded by design.
 #[cfg(target_os = "vita")]
 const PREFETCH_ENCODED_CAP: usize = 4 * 1024 * 1024;
+#[cfg(any(target_os = "vita", test))]
+const PREFETCH_RGBA_CAP: usize = crate::prefetch_limit::NORMAL;
+
+// A skipped speculative request is not a bad image. Only this typed outcome
+// becomes a worker miss; malformed containers and codec errors stay visible.
 #[cfg(target_os = "vita")]
-const PREFETCH_RGBA_CAP: usize = 3 * 1024 * 1024;
+#[derive(Debug)]
+struct PrefetchDeferred;
+#[cfg(target_os = "vita")]
+impl std::fmt::Display for PrefetchDeferred {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("image deferred to demand") }
+}
+#[cfg(target_os = "vita")]
+impl std::error::Error for PrefetchDeferred {}
 
 #[cfg(target_os = "vita")]
 #[derive(Clone, Copy, Default)]
@@ -655,48 +669,50 @@ impl Assets {
                     let bake_probe=if job.motion { Some(Scope::new(Metric::MotionVariantDecode)) }
                         else { job.rebake.then(||Scope::new(Metric::BakeRebuild)) };
                     let bake_name=(job.rebake || job.motion).then(||job.name.clone());
+                    let mut large = None;
                     let result=(|| {
                     if let Some((data,archive,index))=job.initial {
                         knife_platform_vita::image_worker::resource_state::image_location(archive.cache_identity(),index);
-                        let pixels=Self::decode_shared_data_pixels(data,archive,index,&job.name,job.grade,job.strip,
-                            if job.demanded {None}else{Some(PREFETCH_RGBA_CAP)});
-                        return Some(Decoded {demanded:job.demanded,key:job.key,name:job.name,strip:job.strip,pixels});
+                        let cap = if job.demanded { None } else {
+                            Some(Self::prefetch_output_limit(&data, job.grade, job.strip, &mut large, Self::prefetch_headroom)?)
+                        };
+                        let pixels=Self::decode_shared_data_pixels(data,archive,index,&job.name,job.grade,job.strip,cap);
+                        return Some(Decoded {_large: large, demanded:job.demanded,key:job.key,name:job.name,strip:job.strip,pixels});
                     }
                     if knife_perf::optimizations::enabled(knife_perf::optimizations::SHARED_ATLAS) {
                         let pixels = Self::decode_source(&source_cache,&archives,&job.name,job.grade,job.strip,
-                            Some((PREFETCH_ENCODED_CAP,PREFETCH_RGBA_CAP)),true);
-                        return Some(Decoded {demanded:job.demanded,key:job.key,name:job.name,strip:job.strip,pixels});
+                            (!job.demanded).then_some(&mut large), true);
+                        if pixels.as_ref().is_err_and(|e| e.is::<PrefetchDeferred>()) {
+                            tracing::info!(name = %job.name, "PREFETCH deferred to demand");
+                            return None;
+                        }
+                        if large.is_some() && pixels.is_ok() {
+                            tracing::info!(name = %job.name, "PREFETCH large GXT ready");
+                        }
+                        return Some(Decoded {_large: large, demanded:job.demanded,key:job.key,name:job.name,strip:job.strip,pixels});
                     }
                     if let Some((archive, index, _)) = Self::native_preview_locator(&archives, &job.name, job.grade, job.strip) {
                         let pixels = archive.read_bounded(index, PREFETCH_ENCODED_CAP)
                             .and_then(|bytes| Self::prebaked_story_gxt(ByteView::owned(bytes), archive, index, &job.name));
-                        return Some(Decoded { demanded:job.demanded,key:job.key,name:job.name,strip:job.strip,pixels });
+                        return Some(Decoded { _large: large, demanded:job.demanded,key:job.key,name:job.name,strip:job.strip,pixels });
                     }
                     if let Some((archive, index)) = Self::primary_image_locator(&archives, &job.name)
                         && let Some(variant) = Self::story_variant(&archive, index, job.grade, job.strip)
                     {
                         let pixels = archive.read_bounded(variant, PREFETCH_ENCODED_CAP)
                             .and_then(|bytes| Self::prebaked_story_gxt(ByteView::owned(bytes), archive, variant, &job.name));
-                        return Some(Decoded { demanded:job.demanded,key:job.key,name:job.name,strip:job.strip,pixels });
+                        return Some(Decoded { _large: large, demanded:job.demanded,key:job.key,name:job.name,strip:job.strip,pixels });
                     }
                     let (data, archive, index) = Self::image_data_limit(&archives, &job.name,
                         Some(PREFETCH_ENCODED_CAP))?;
                     // Non-compact / oversized atlases remain demand-loaded.
-                    let image = compact::parse(&data).ok()?;
-                    // A pre-baked GXT entry never produces an RGBA buffer, so the
-                    // decoded-pixel allowance must not exclude it: 960x540 would be
-                    // 2,073,600 B of nonexistent RGBA and every native image would
-                    // silently fall back to the demand path.
-                    let bakes_rgba = image.encoding != compact::Encoding::GxtNativeUnorm
-                        || job.grade.cpu() || job.grade.raw || job.strip.is_some();
-                    if bakes_rgba
-                        && u64::from(image.size[0]) * u64::from(image.size[1]) * 4 > PREFETCH_RGBA_CAP as u64
-                    {
-                        return None;
-                    }
+                    if !compact::is_compact(&data) { return None; }
+                    let cap = if !job.demanded {
+                        Some(Self::prefetch_output_limit(&data, job.grade, job.strip, &mut large, Self::prefetch_headroom)?)
+                    } else { None };
                     let pixels = Self::decode_data_pixels(data, archive, index,
-                        &job.name, job.grade, job.strip, Some(PREFETCH_RGBA_CAP));
-                    Some(Decoded { demanded:job.demanded, key: job.key, name: job.name, strip: job.strip, pixels })
+                        &job.name, job.grade, job.strip, cap);
+                    Some(Decoded { _large: large, demanded:job.demanded, key: job.key, name: job.name, strip: job.strip, pixels })
                     })();
                     if let Some(probe)=bake_probe {
                         let ok=result.as_ref().is_some_and(|decoded|decoded.pixels.is_ok());
@@ -1268,6 +1284,7 @@ impl Assets {
                 if self.image_cached(name, *bake) { continue; }
                 let (name, grade, key) = Self::image_key(name, *bake);
                 let strip = self.strip(&name);
+                if self.image_skipped.contains(&key) { continue; }
                 if !worker.request(key.clone(), ImageJob { initial:None,demanded:false,rebake:false,motion:false,key,name,grade,strip }) { break; }
             }
         }
@@ -1556,8 +1573,33 @@ impl Assets {
     }
 
     #[cfg(target_os = "vita")]
+    fn prefetch_headroom() -> Option<usize> {
+        knife_platform_vita::memory_available().ok().map(|m| m.heap_headroom as usize)
+    }
+
+    #[cfg(any(target_os = "vita", test))]
+    fn prefetch_output_limit(data: &[u8], grade: Bake, strip: Option<(usize, usize)>,
+        large: &mut Option<crate::prefetch_limit::Large>, headroom: impl FnOnce() -> Option<usize>) -> Option<usize>
+    {
+        // Leave invalid metadata to the real decoder. Native direct uploads
+        // never need a speculative RGBA allocation, even for very large GXT.
+        let Ok(image) = compact::parse(data) else { return Some(PREFETCH_RGBA_CAP); };
+        let native = image.encoding == compact::Encoding::GxtNativeUnorm;
+        if gxt_native_route(native, grade.cpu(), strip.is_some(), grade.raw) {
+            return Some(PREFETCH_RGBA_CAP);
+        }
+        let rows = if let Some((k,n)) = strip {
+            if n == 0 || k >= n || n > image.size[1] as usize { return Some(PREFETCH_RGBA_CAP); }
+            image.size[1] as usize / n
+        } else { image.size[1] as usize };
+        let need = (image.size[0] as usize).checked_mul(rows)?.checked_mul(4)?;
+        crate::prefetch_limit::limit(need, native && grade.cpu() && strip.is_none() && !grade.raw,
+            headroom, large)
+    }
+
+    #[cfg(target_os = "vita")]
     fn decode_source(cache: &atlas_cache::AtlasCache, archives: &[Arc<Archive>], name: &str,
-        grade: Bake, strip: Option<(usize, usize)>, cap: Option<(usize,usize)>, worker_progress:bool) -> Result<Pixels> {
+        grade: Bake, strip: Option<(usize, usize)>, prefetch: Option<&mut Option<crate::prefetch_limit::Large>>, worker_progress:bool) -> Result<Pixels> {
         let (archive, index, variant) = if let Some((archive, index, _)) =
             Self::native_preview_locator(archives, name, grade, strip) {
             (archive, index, Some(index))
@@ -1571,15 +1613,15 @@ impl Assets {
             return Ok(Pixels::Reloadable(Box::new(hit.into_pixels()),source));
         }
         let index = variant.unwrap_or(index);
-        if let Some((encoded, _)) = cap {
+        if prefetch.is_some() {
             let plan = archive.read_plan(index)?;
-            anyhow::ensure!(plan.decoded_bytes <= encoded, "prefetch encoded budget");
+            if plan.decoded_bytes > PREFETCH_ENCODED_CAP { return Err(PrefetchDeferred.into()); }
         }
         if worker_progress {
             knife_platform_vita::image_worker::resource_state::image_location(archive.cache_identity(),index);
             knife_platform_vita::image_worker::resource_state::image_phase(knife_platform_vita::image_worker::resource_state::Phase::DemandSource);
         }
-        let data = if cap.is_some() && knife_perf::optimizations::enabled(knife_perf::optimizations::TRANSITION_TEXTURES) {
+        let data = if prefetch.is_some() && knife_perf::optimizations::enabled(knife_perf::optimizations::TRANSITION_TEXTURES) {
             cache.whole_for_prepare(archive.clone(), index)?
         } else {
             cache.whole(archive.clone(), index)?
@@ -1588,7 +1630,12 @@ impl Assets {
         if variant.is_some() {
             Self::prebaked_story_gxt(data, archive, index, name)
         } else {
-            Self::decode_shared_data_pixels(data,archive,index,name,grade,strip,cap.map(|v|v.1))
+            let cap = match prefetch {
+                None => None,
+                Some(permit) => Some(Self::prefetch_output_limit(&data, grade, strip, permit, Self::prefetch_headroom)
+                    .ok_or(PrefetchDeferred)?),
+            };
+            Self::decode_shared_data_pixels(data,archive,index,name,grade,strip,cap)
         }
     }
 
@@ -2802,6 +2849,29 @@ mod cg_gxt_route_tests {
     }
 }
 // END standalone CG GXT routing tests.
+
+#[cfg(test)]
+#[test]
+fn img2228_native_and_graded_decode_have_different_prefetch_limits() {
+    let make = |size| compact::encode([3060,3053], size, compact::Encoding::GxtNativeUnorm, &[1]).unwrap();
+    let img = make([1019,1016]);
+    let grade = Bake { grade: 2, ..Bake::NONE };
+    assert_eq!(Assets::prefetch_output_limit(&img, Bake::NONE, None, &mut None, || panic!()), Some(PREFETCH_RGBA_CAP));
+    assert_eq!(Assets::prefetch_output_limit(&img, grade, None, &mut None, || None), None);
+    assert_eq!(Assets::prefetch_output_limit(&img, grade, Some((0,2)), &mut None, || panic!()), Some(PREFETCH_RGBA_CAP));
+    assert_eq!(Assets::prefetch_output_limit(&make([1024,1024]), grade, None, &mut None, || panic!()), None);
+    // Optional integration sample: exercise the actual compressed data, not a placeholder.
+    if let Some(path) = std::env::var_os("TSIK_TEST_IMG2228") {
+        let data = std::fs::read(path).unwrap();
+        let image = compact::parse(&data).unwrap();
+        let mut permit = None;
+        let cap = Assets::prefetch_output_limit(&data, grade, None, &mut permit, || Some(80 << 20)).unwrap();
+        assert_eq!(cap, 4_141_216);
+        let (w,h,px) = knife_core::format::gxt_decode::rgba8(image.payload, cap).unwrap();
+        assert_eq!((w,h,px.len()), (1019,1016,cap));
+    }
+}
+
 
 #[cfg(test)]
 mod ui_source_prepare_tests {

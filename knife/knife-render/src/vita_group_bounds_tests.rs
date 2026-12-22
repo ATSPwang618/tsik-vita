@@ -402,3 +402,37 @@ fn group_bounds_restore_full_composite_when_inputs_change_after_crop_recording()
             "a widened fallback cannot publish the narrower predicted output");
     }
 }
+
+#[test]
+fn ordered_group_rewrites_keep_earlier_crops_and_stage_memo() {
+    let _opts = OptimizationScope::set(knife_perf::optimizations::GROUP_BOUNDS
+        | knife_perf::optimizations::PRODUCER_REUSE | knife_perf::optimizations::GROUP_FUSED);
+    for groups in [2, 4] {
+        for interference in [0, 1, 2] {
+            let (mut r, control) = setup();
+            control.borrow_mut().shader_capabilities = 1 << 15;
+            let [stage, pixel, mask] = ["stage", "pixel", "mask"].map(|name| r.create_target(16, 16, name));
+            let mut enc = r.encoder();
+            let mut memo = producer_reuse::Memo::default();
+            for i in 0..groups {
+                if i == 1 && interference == 1 {
+                    r.try_write_region(&mask.tex, [12, 12, 1, 1], 4, &[255; 4]).unwrap();
+                }
+                if i == 1 && interference == 2 {
+                    let mut other = r.encoder();
+                    r.try_draw(&mut other, &pixel, Some([1.; 4]), &[]).unwrap();
+                    r.try_present(other, &stage).unwrap();
+                }
+                let q = Quad::rect(r.white.clone(), [2. + i as f32, 2., 3., 3.], [1.; 4]);
+                for t in [&pixel, &mask] {
+                    r.try_draw(&mut enc, t, Some([0.; 4]), std::slice::from_ref(&q)).unwrap();
+                }
+                r.try_group_composite(&mut enc, &stage, &pixel, &mask, Blend::Alpha, 1.).unwrap();
+            }
+            memo.commit(vec![42], &[], &stage);
+            r.try_present(enc, &stage).unwrap();
+            assert_eq!(group_draw(&control)[0].pos, if interference == 0 { [-0.75, 0.75] } else { [-1., 1.] });
+            assert_eq!(memo.matches(&[42], &stage), interference == 0);
+        }
+    }
+}

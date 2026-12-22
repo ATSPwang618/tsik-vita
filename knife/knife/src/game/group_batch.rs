@@ -30,7 +30,7 @@ enum Reject {
     TooMany,
 }
 
-fn plan(draws: Vec<Draw>, merge_clears: bool) -> Result<Plan, Reject> {
+fn plan(draws: Vec<Draw>, merge_clears: bool, limit: usize) -> Result<Plan, Reject> {
     let mut groups = Vec::new();
     let mut actions = Vec::new();
     let mut pending: [Vec<Quad>; 2] = [Vec::new(), Vec::new()];
@@ -62,7 +62,7 @@ fn plan(draws: Vec<Draw>, merge_clears: bool) -> Result<Plan, Reject> {
                 if !alpha.is_finite() { return Err(Reject::Structure(3)); }
                 actions.push(Action::Composite(groups.len(), blend, alpha, CoverageBound::Unknown));
                 groups.push(std::mem::take(&mut pending));
-                if groups.len() * 2 > knife_perf::memory_budget::GPU_GROUP_ENTRIES { return Err(Reject::TooMany); }
+                if groups.len() > limit { return Err(Reject::TooMany); }
             }
         }
     }
@@ -263,7 +263,7 @@ pub(super) fn render(r: &mut Renderer, enc: &mut CommandEncoder,
     cache: &mut group_cache::Cache, clear: [f32; 4], draws: Vec<Draw>, live_charge: bool) -> bool
 {
     let exact_masks = knife_perf::optimizations::enabled(knife_perf::optimizations::GROUP_OPAQUE_MASK);
-    let mut plan = match plan(draws, exact_masks) {
+    let mut plan = match plan(draws, exact_masks, knife_perf::memory_budget::GPU_GROUP_ENTRIES / 2) {
         Ok(plan) => plan,
         Err(Reject::Structure(reason)) => {
             knife_perf::add(Metric::GroupBatchRejectStructure, 0, reason);
@@ -377,6 +377,130 @@ pub(super) fn render(r: &mut Renderer, enc: &mut CommandEncoder,
     if discarded != 0 { knife_perf::add(Metric::GroupOpaqueOverwrite, 0, discarded as u64); }
     cache.finish_retained();
     true
+}
+
+/// A bounded alternative to retaining every pixel/mask pair. Only the unused
+/// scene target holds a prefix, and the last pair stays live for inherited draws.
+#[derive(Default)]
+pub(super) struct Battle {
+    previous: Vec<u64>,
+    current: Vec<u64>,
+    prefix: super::producer_reuse::Memo,
+    final_pair: Option<[super::producer_reuse::Memo; 2]>,
+}
+
+#[derive(Default)]
+pub(super) struct BattleStats {
+    pub reused: usize,
+    pub clipped: usize,
+}
+
+impl Battle {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn render(&mut self, r: &mut Renderer, enc: &mut CommandEncoder,
+        stage: &RenderTarget, pair: &mut [RenderTarget; 2], scene: &RenderTarget,
+        cache: &mut group_cache::Cache, clear: [f32; 4], draws: Vec<Draw>) -> Option<BattleStats>
+    {
+        use knife_perf::optimizations as opt;
+        // The caller lends scene only in direct-stage mode, after any capture.
+        // Refuse the entire stream before touching a target on unsupported input.
+        if draws.len() > 64 || !r.vita_group_fused_available(stage, Blend::Alpha).ok()? { return None; }
+        let plan = plan(draws, false, 8).ok()?;
+        let groups = plan.producers.len();
+        let logical = [stage.tex.width, stage.tex.height];
+        let physical = stage.tex.physical_size();
+        let surfaces = [stage, scene, &pair[0], &pair[1]];
+        let ids = surfaces.map(|t| t.tex.render_identity().0);
+        if surfaces.iter().enumerate().any(|(i,t)| ids[..i].contains(&ids[i])
+            || [t.tex.width, t.tex.height] != logical || t.tex.physical_size() != physical)
+            || plan.sources.iter().any(|q| std::iter::once(&q.tex).chain(q.rule.iter().map(|m| &m.tex))
+                .any(|t| ids.contains(&t.render_identity().0) || cache.owns_texture(t))) { return None; }
+
+        // Match only complete composites, never a partial producer or a PS run.
+        // Exact render keys include soft clips, rules and native input versions.
+        let key = &mut self.current;
+        key.clear();
+        key.push(opt::mask());
+        key.extend(clear.map(|v| u64::from(v.to_bits())));
+        let mut stable = 0;
+        let mut words = 0;
+        let mut inputs = Vec::new();
+        let mut stable_inputs = 0;
+        for action in &plan.actions {
+            match action {
+                Action::Stage(q) => {
+                    key.push(0);
+                    q.append_sized_render_key(key);
+                    inputs.push(q);
+                }
+                Action::Composite(i, Blend::Alpha, alpha, _) => {
+                    let start = words;
+                    key.extend([1, u64::from(alpha.to_bits())]);
+                    for quads in &plan.producers[*i] {
+                        key.push(quads.len() as u64);
+                        for q in quads { q.append_sized_render_key(key); inputs.push(q); }
+                    }
+                    if stable == *i && self.previous.get(start..key.len()) == Some(&key[start..]) {
+                        stable += 1;
+                        words = key.len();
+                        stable_inputs = inputs.len();
+                    }
+                }
+                _ => return None,
+            }
+        }
+        let mut stats = BattleStats::default();
+        let mut clear = Some(clear);
+        let mut run = Vec::new();
+        // If a suffix group remains it must fully replace both surfaces (plan).
+        // Otherwise the pair itself must still own the exact saved versions.
+        let hit = stable != 0 && self.prefix.matches(&key[..words], scene)
+            && (stable < groups || self.final_pair.as_ref().is_some_and(|saved|
+                saved.iter().zip(pair.iter()).all(|(memo,t)| memo.matches(&[],t))));
+        if hit {
+            r.copy_target(enc, scene, stage);
+            stats.reused = stable;
+            clear = None;
+        }
+        let mut done = 0;
+        for action in &plan.actions {
+            match action {
+                Action::Stage(q) => if done >= stats.reused { run.push(q.clone()); },
+                Action::Composite(i, _, alpha, _) => {
+                    done += 1;
+                    if done <= stats.reused { continue; }
+                    let [pixels, masks] = &plan.producers[*i];
+                    // Only intermediate Alpha groups can discard off-mask tiles.
+                    // The last pair may be read next frame without a clear.
+                    let clip = if done < groups && opt::enabled(opt::GROUP_MASK_CLIP) {
+                        producer_clip(masks, logical, physical)
+                            .filter(|&rect| has_off_mask_draw(pixels, rect, logical, physical))
+                    } else { None };
+                    stats.clipped += usize::from(clip.is_some());
+                    // Moving pixel results would evict both stable masks in the
+                    // two-entry profile. Keep the mandatory pixel owner instead.
+                    cache.draw_with_clip(r, enc, pair, 0, true, pixels, false, clip, false, None);
+                    cache.draw(r, enc, pair, 1, true, masks, true);
+                    r.draw(enc, stage, clear.take(), &run);
+                    run.clear();
+                    r.try_group_composite(enc, stage, &pair[0], &pair[1], Blend::Alpha, *alpha)
+                        .expect("recording fused battle composite");
+                    if !hit && done == stable && opt::enabled(opt::PRODUCER_REUSE) {
+                        r.copy_target(enc, stage, scene);
+                        self.prefix.commit(key[..words].to_vec(), &inputs[..stable_inputs], scene);
+                        self.final_pair = (done == groups).then(|| pair.each_ref().map(|t| {
+                            let mut memo = super::producer_reuse::Memo::default();
+                            memo.finish(t);
+                            memo
+                        }));
+                    }
+                }
+            }
+        }
+        r.draw(enc, stage, clear, &run);
+        std::mem::swap(&mut self.previous, &mut self.current);
+        Some(stats)
+    }
 }
 
 #[cfg(test)]

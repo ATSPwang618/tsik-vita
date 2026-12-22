@@ -32,9 +32,14 @@ int32_t kv_gxm_movie_texture_rebind(KvGxm *g, KvGxmTexture *t,
     if (!active(g) || g->scene_open || !t || !texture_owned(g,t) || t->bpp
         || t->storage != KV_TEXTURE_MOVIE
         || t->width != width || t->height != height) return KV_BAD_ARGUMENT;
-    /* A previous movie frame might still be sampled by commands submitted
-       since present; finish before replacing the borrowed pointer. */
-    perf_finish(g->context, KV_PERF_FINISH_MOVIE);
+    /* The decoder owner already waited for the cache conversion before ACK.
+       Only skip the second context-wide drain when fragment notifications
+       prove the most recent use of this specific source has completed. A
+       missing/untracked use (including sequence reset) takes the old path. */
+    if (!async_submission(g) || !t->last_read || t->last_use != t->last_read
+        || t->last_write || t->last_use > completed_sequence(g)) {
+        perf_finish(g->context, KV_PERF_FINISH_MOVIE);
+    }
     SceGxmTexture next = t->descriptor;
     int rc = movie_descriptor(&next, frame, width, height);
     if (rc < 0) return fail(g, "movie YVU420P2 rebind", rc);

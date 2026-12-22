@@ -941,7 +941,11 @@ pub struct Game {
     /// FADE(40) channel-split screen effect
     ghost: ghost::Ghost,
     /// FADE(40) scratch targets (the exe's render targets 2 and 3)
+    #[cfg(not(target_os = "vita"))]
     ghost_rt: Option<[RenderTarget; 2]>,
+    // Vita already has the immutable stage source when the effect begins.
+    #[cfg(target_os = "vita")]
+    ghost_rt: Option<RenderTarget>,
     /// The layer group surfaces (stage::Draw): pixel (off_AE0CC8) and mask (off_AE0CD0) keep their
     /// contents across frames. The composite scratch has no surviving contents between composites.
     group_rt: Option<[RenderTarget; 2]>,
@@ -949,6 +953,16 @@ pub struct Game {
     group_cache: group_cache::Cache,
     #[cfg(target_os = "vita")]
     stage_prefix: stage_prefix::Cache,
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    battle_prefix: stage_prefix::BattlePrefix,
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    battle_groups: group_batch::Battle,
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    pub(crate) battle_totals: crate::slow_frames::BattleTotals,
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    pub(crate) battle_pressure: bool,
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    pub(crate) battle_layers: usize,
     #[cfg(target_os = "vita")]
     charge_trace: charge_scene::Trace,
     #[cfg(not(target_os = "vita"))]
@@ -1276,6 +1290,16 @@ impl Game {
             group_cache: group_cache::Cache::default(),
             #[cfg(target_os = "vita")]
             stage_prefix: stage_prefix::Cache::default(),
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            battle_prefix: Default::default(),
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            battle_groups: Default::default(),
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            battle_totals: Default::default(),
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            battle_pressure: false,
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            battle_layers: 0,
             #[cfg(target_os = "vita")]
             charge_trace: charge_scene::Trace::default(),
             #[cfg(target_os = "vita")]
@@ -6606,6 +6630,10 @@ impl Game {
         #[cfg(target_os = "vita")]
         self.group_cache.begin_frame();
         let draws = self.stage.draws(&r.white, &self.border);
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        let groups = draws.iter().filter(|d| matches!(d, Draw::Composite { .. })).count();
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        { self.battle_totals.groups += groups; }
         #[cfg(target_os = "vita")]
         if self.group_rt.is_none() && draws.iter().any(|d| !matches!(d, Draw::Stage(_))) {
             // First-use mandatory group targets precede optional ring admission.
@@ -6635,13 +6663,13 @@ impl Game {
             let mut deterministic = true;
             for draw in &draws {
                 match draw {
-                    Draw::Stage(q) => { let values = q.render_key(); key.extend([0, values.len() as u64]); key.extend(values); }
+                    Draw::Stage(q) => { key.push(0); q.append_sized_render_key(&mut key); }
                     Draw::Pixel { quad, clear } | Draw::Mask { quad, clear } => {
                         let index = usize::from(matches!(draw, Draw::Mask { .. }));
                         cleared[index] |= *clear;
                         deterministic &= cleared[index];
                         key.extend([1 + index as u64, u64::from(*clear)]);
-                        let values = quad.render_key(); key.push(values.len() as u64); key.extend(values);
+                        quad.append_sized_render_key(&mut key);
                     }
                     Draw::Composite { blend, alpha } => {
                         deterministic &= cleared[0] && cleared[1];
@@ -6659,24 +6687,39 @@ impl Game {
                 .chain(q.rule.iter().map(|m| &m.tex)).any(|t|
                     t.render_identity().0 == self.stage_rt.tex.render_identity().0));
             if deterministic && !alias && self.stage_producer.matches(&key, &self.stage_rt) {
+                #[cfg(feature = "tsukihime")]
+                if groups > 0 { self.battle_totals.stage_hits += 1; }
                 knife_perf::add(knife_perf::Metric::StageReuse, 0, 0);
                 return Ok(());
             }
-            let upcoming: Vec<Quad> = inputs.iter().map(|q| (*q).clone()).collect();
-            if deterministic && !alias {
-                let output = self.stage_producer.output_identity();
-                self.stage_ring.restore_if(&mut self.stage_rt, output, &upcoming, 1);
-                if self.stage_producer.matches(&key, &self.stage_rt) {
-                    knife_perf::add(knife_perf::Metric::StageReuse, 0, 0);
-                    return Ok(());
+            // No spare can ever exist with the stable profile's zero budget.
+            // Keep whole-stage memoization; only skip the second-chance ring.
+            if knife_perf::memory_budget::GPU_TARGET_RING_BYTES != 0
+                && knife_perf::optimizations::enabled(knife_perf::optimizations::TARGET_RING)
+            {
+                let upcoming: Vec<Quad> = inputs.iter().map(|q| (*q).clone()).collect();
+                if deterministic && !alias {
+                    let output = self.stage_producer.output_identity();
+                    self.stage_ring.restore_if(&mut self.stage_rt, output, &upcoming, 1);
+                    if self.stage_producer.matches(&key, &self.stage_rt) {
+                        knife_perf::add(knife_perf::Metric::StageReuse, 0, 0);
+                        return Ok(());
+                    }
                 }
+                self.stage_ring.rotate(r, enc, &mut self.stage_rt, &upcoming, 1);
             }
-            self.stage_ring.rotate(r, enc, &mut self.stage_rt, &upcoming, 1);
             self.stage_producer.commit(key, &inputs, &self.stage_rt);
         }
         #[cfg(target_os = "vita")]
         knife_perf::add(knife_perf::Metric::StageRedraw, 0, 0);
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        let before = (groups != 0).then(|| enc.vita_recorded_passes());
         self.render_stage_draws(r, enc, draws);
+        #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+        if let Some(before) = before {
+            self.battle_totals.passes += enc.vita_recorded_passes().saturating_sub(before);
+            self.battle_totals.mask_hits += self.group_cache.frame_mask_hits;
+        }
         #[cfg(target_os = "vita")]
         self.stage_producer.finish(&self.stage_rt);
         Ok(())
@@ -6698,6 +6741,16 @@ impl Game {
                 // Old group results are lower priority in a pure-stage scene.
                 // The persistent pair and already recorded readers keep owners.
                 self.group_cache.clear();
+                // The old scene has already been captured, if needed. Never
+                // borrow a live scene, group scratch, focus or ghost output.
+                #[cfg(feature = "tsukihime")]
+                if self.battle_pressure && self.scene_is_stage && !self.skip && !self.paused
+                    && !self.ghost.active() && !self.focus.active()
+                    && knife_perf::optimizations::enabled(knife_perf::optimizations::DIRECT_STAGE)
+                {
+                    self.battle_layers = self.battle_prefix.apply(r, enc, &self.stage_rt,
+                        &self.scene_rt, [b,b,b,1.0], &mut quads);
+                }
                 self.stage_prefix.apply(r, enc, &self.stage_rt, [b,b,b,1.0], &mut quads);
             } else { self.stage_prefix.clear(); }
             r.draw(enc, &self.stage_rt, clear, &quads);
@@ -6706,7 +6759,9 @@ impl Game {
         #[cfg(target_os = "vita")]
         let draws = {
             let mut draws = draws;
-            let leading = draws.iter().take_while(|draw| matches!(draw, Draw::Stage(_))).count();
+            let leading = if knife_perf::memory_budget::GPU_STAGE_PREFIX_BYTES == 0 { 0 } else {
+                draws.iter().take_while(|draw| matches!(draw, Draw::Stage(_))).count()
+            };
             if leading >= 2 && knife_perf::optimizations::enabled(knife_perf::optimizations::STAGE_PREFIX) {
                 let mut quads = draws[..leading].iter().map(|draw| match draw {
                     Draw::Stage(quad) => quad.clone(), _ => unreachable!(),
@@ -6715,7 +6770,7 @@ impl Game {
                     draws.splice(..leading, quads.into_iter().map(Draw::Stage));
                     knife_perf::add(knife_perf::Metric::StageGroupPrefix, 0, leading as u64);
                 }
-            } else {
+            } else if knife_perf::memory_budget::GPU_STAGE_PREFIX_BYTES != 0 {
                 self.stage_prefix.clear();
             }
             draws
@@ -6753,15 +6808,34 @@ impl Game {
         if cache_groups && self.group_rt.is_some()
             && knife_perf::optimizations::enabled(knife_perf::optimizations::GROUP_BATCH)
         {
-            let batch = draws.iter().map(|draw| match draw {
+            let count = draws.iter().filter(|d| matches!(d, Draw::Composite { .. })).count();
+            let retained = count <= knife_perf::memory_budget::GPU_GROUP_ENTRIES / 2;
+            #[cfg(feature = "tsukihime")]
+            let stream = !retained && (2..=8).contains(&count) && self.battle_pressure
+                && self.scene_is_stage && !self.paused && !self.skip && !self.snapshot
+                && self.trans.is_none() && self.freeze.is_none() && !self.ghost.active() && !self.focus.active()
+                && knife_perf::optimizations::enabled(knife_perf::optimizations::DIRECT_STAGE)
+                && knife_perf::optimizations::enabled(knife_perf::optimizations::STAGE_PREFIX);
+            // The stable profile cannot retain two complete groups. Don't clone
+            // and plan a stream that neither the retained nor borrowed path accepts.
+            let batch = || draws.iter().map(|draw| match draw {
                 Draw::Stage(q) => group_batch::Draw::Stage(q.clone()),
                 Draw::Pixel { quad, clear } => group_batch::Draw::Pixel { quad: quad.clone(), clear: *clear },
                 Draw::Mask { quad, clear } => group_batch::Draw::Mask { quad: quad.clone(), clear: *clear },
                 Draw::Composite { blend, alpha } => group_batch::Draw::Composite { blend: *blend, alpha: *alpha },
             }).collect();
-            let live_charge = self.vita_live_charge_tick().is_some();
-            if group_batch::render(r, enc, &self.stage_rt, self.group_rt.as_mut().unwrap(),
-                &self.scene_rt, &mut self.group_cache, [b,b,b,1.0], batch, live_charge) {
+            if retained {
+                let live_charge = self.vita_live_charge_tick().is_some();
+                if group_batch::render(r, enc, &self.stage_rt, self.group_rt.as_mut().unwrap(),
+                    &self.scene_rt, &mut self.group_cache, [b,b,b,1.0], batch(), live_charge) {
+                    return;
+                }
+            }
+            #[cfg(feature = "tsukihime")]
+            if stream && let Some(stats) = self.battle_groups.render(r, enc, &self.stage_rt,
+                self.group_rt.as_mut().unwrap(), &self.scene_rt, &mut self.group_cache, [b,b,b,1.0], batch()) {
+                self.battle_totals.reused += stats.reused;
+                self.battle_totals.clipped += stats.clipped;
                 return;
             }
         }
@@ -7191,7 +7265,7 @@ impl Game {
                 // frames. Give them priority before their first native allocation.
                 let missing = usize::from(self.snapshot && self.old_rt.is_none())
                     + usize::from(self.noise_rt.is_none() && self.stage.noise_pass().is_some())
-                    + if self.ghost.active() { usize::from(self.ghost_rt.is_none()) * 2
+                    + if self.ghost.active() { usize::from(self.ghost_rt.is_none())
                         + usize::from(self.blur_rt.is_none()) } else { 0 };
                 let bytes = r.vita_target_allocation_bytes(&self.stage_rt).unwrap_or(3 * 1024 * 1024);
                 if missing != 0 && r.vita_cache_headroom().unwrap_or(0)
@@ -7288,11 +7362,11 @@ impl Game {
             self.scene_is_stage = direct_stage;
             let ghost_trans = self.trans.as_ref().map(|t| (t.t / t.dur).clamp(0.0, 1.0));
             #[cfg(target_os = "vita")]
-            let scene_key = {
+            let scene_key = if direct_stage || resources_waiting { Vec::new() } else {
                 let (id, generation) = self.stage_rt.tex.render_identity();
                 let mut key = vec![knife_perf::optimizations::mask() as u64, id as u64, generation];
                 key.extend(self.ghost.render_key(ghost_trans));
-                for q in &focus_quads { let values = q.render_key(); key.push(values.len() as u64); key.extend(values); }
+                for q in &focus_quads { q.append_sized_render_key(&mut key); }
                 key
             };
             #[cfg(target_os = "vita")]
@@ -7310,16 +7384,14 @@ impl Game {
                 #[cfg(target_os = "vita")]
                 {
                     if self.ghost_rt.is_none() {
-                        self.ghost_rt = Some([
-                            self.vita_scene_target(r, CANVAS_W, CANVAS_H, "ghost frame")?,
-                            self.vita_scene_target(r, CANVAS_W, CANVAS_H, "ghost channels")?]);
+                        self.ghost_rt = Some(self.vita_scene_target(r, CANVAS_W, CANVAS_H, "ghost channels")?);
                     }
                     if self.blur_rt.is_none() {
                         self.blur_rt = Some(self.vita_scene_target(r, CANVAS_W, CANVAS_H, "blur")?);
                     }
                 }
                 #[cfg(target_os = "vita")]
-                let [src, out] = self.ghost_rt.as_ref().unwrap();
+                let (src, out) = (&self.stage_rt, self.ghost_rt.as_ref().unwrap());
                 #[cfg(not(target_os = "vita"))]
                 let [src, out] = self.ghost_rt.get_or_insert_with(|| {
                     [r.create_scene_target(CANVAS_W, CANVAS_H, "ghost frame"), r.create_scene_target(CANVAS_W, CANVAS_H, "ghost channels")]
@@ -7342,7 +7414,7 @@ impl Game {
                 self.scene_producer.commit(scene_key, &inputs, &self.scene_rt);
             }
             #[cfg(target_os = "vita")]
-            {
+            if knife_perf::memory_budget::GPU_TARGET_RING_BYTES != 0 {
                 if !resources_waiting { self.canvas_ring.rotate(r, &enc, &mut self.canvas, &[], 2); }
                 producer_reuse::ring_gauge(&self.stage_ring, &self.canvas_ring);
             }
@@ -7548,6 +7620,8 @@ impl Game {
             #[cfg(target_os = "vita")]
             {
                 let canvas = RenderTarget { tex: self.canvas.tex.clone() };
+                #[cfg(feature = "tsukihime")]
+                let submit = std::time::Instant::now();
                 r.try_present_with_recovery(enc, &canvas, |reserve, reason| {
                     if reason == knife_render::FrameAdmissionReason::AllocationRetry {
                         let released = self.vita_trim_pressure_caches();
@@ -7567,6 +7641,8 @@ impl Game {
                         }
                     }.map(|_| true)
                 })?;
+                #[cfg(feature = "tsukihime")]
+                { self.battle_totals.submit_us += submit.elapsed().as_micros() as u64; }
             }
             #[cfg(not(target_os = "vita"))]
             r.present(enc, &self.canvas);
@@ -9342,6 +9418,8 @@ impl Game {
         self.group_cache.finish_retained();
         self.group_cache.clear();
         self.stage_prefix.clear();
+        #[cfg(feature = "tsukihime")]
+        { self.battle_prefix = Default::default(); self.battle_groups = Default::default(); }
         #[cfg(feature="tsukihime")]
         {
             released+=self.text_cache.release_for_images();

@@ -45,10 +45,15 @@ enum { OUTPUT_MODES = 1 };
 
 /* Timing probes: the GXM owner thread is single, so plain counters are enough. */
 static KvGxmTiming kv_gxm_timing_counters;
-static uint64_t kv_probe_now(void) { return sceKernelGetProcessTimeWide(); }
+/* Use the same opt-in clock as the audit bank. Never charge a span that
+   starts or ends with sampling disabled. This is not a GPU fence. */
+static uint64_t kv_probe_now(void) { return kv_perf_begin(); }
 static void kv_probe_add(uint64_t *total, uint64_t *calls, uint64_t start) {
-    *total += kv_probe_now() - start;
-    *calls += 1;
+    if (!start) return;
+    const uint64_t end = kv_probe_now();
+    if (end < start) return;
+    *total += end - start;
+    if (calls) ++*calls;
 }
 static int perf_begin_scene(SceGxmContext *context, unsigned int flags, const SceGxmRenderTarget *target,
     const SceGxmValidRegion *region, SceGxmSyncObject *vertex_sync, SceGxmSyncObject *fragment_sync,

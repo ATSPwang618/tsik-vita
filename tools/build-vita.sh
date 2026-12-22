@@ -27,13 +27,13 @@ fi
 export KNIFE_VITA_BUILD_KIND="$BUILD_KIND"
 # Release runs indefinitely and omits the synchronous diagnostic file writes.
 # Tsukihime keeps the bounded console worker enabled for VitaDeck/CatLog,
-# matching the current mofa-vita delivery. No plugin/network setup is changed.
+# but full per-frame profiling is opt-in via perf-enable.txt or a build override.
 # DEV remains bounded and writes to its separate save namespace.
 if [[ "$BUILD_KIND" = release ]]; then
     export KNIFE_VITA_DEV_DIAGNOSTICS=0
     if [[ "$VARIANT" = tsukihime540 ]]; then
         export KNIFE_VITA_QUIET="${KNIFE_VITA_QUIET:-0}"
-        export KNIFE_PERF_CONSOLE="${KNIFE_PERF_CONSOLE:-1}"
+        export KNIFE_PERF_CONSOLE="${KNIFE_PERF_CONSOLE:-0}"
     else
         export KNIFE_VITA_QUIET="${KNIFE_VITA_QUIET:-1}"
     fi

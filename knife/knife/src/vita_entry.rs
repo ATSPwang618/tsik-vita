@@ -541,6 +541,12 @@ fn run_game(log: &mut DevLog) -> Result<()> {
             knife_platform_vita::audit::set_enabled(false);
         }
     }
+    #[cfg(feature = "tsukihime")]
+    let (mut low, mut pressure, mut previous, mut borrowed_frames) = (
+        crate::slow_frames::Window::default(), crate::slow_frames::Pressure::default(),
+        None::<(usize, usize, u64, bool, bool)>, 0u32);
+    #[cfg(feature = "tsukihime")]
+    log.event(&format!("STORY_TIMING build={BUILD_TAG} arm={arm_mhz} gpu={gpu_mhz} detailed={} window_ms=500",perf.is_some()));
     let mut last = Instant::now();
     let mut last_logged_buttons = 0;
     let mut last_save_focus = None;
@@ -550,7 +556,26 @@ fn run_game(log: &mut DevLog) -> Result<()> {
         watchdog::phase(watchdog::PERF_LOG);
         if let Some(log) = &mut perf { log.begin_frame(); }
         let now = Instant::now();
-        let wall_us = perf.as_ref().map(|_| (now - last).as_micros() as u64).unwrap_or(0);
+        let wall_us = (now - last).as_micros() as u64;
+        // Settle the previous interval before polling the next frame. No
+        // detailed counter snapshot or synchronous file writes are required.
+        #[cfg(feature = "tsukihime")]
+        if let Some((scene, pc, update, waiting, borrowed)) = previous.take() {
+            game.battle_pressure = pressure.update(scene, wall_us, waiting);
+            borrowed_frames += u32::from(borrowed);
+            if let Some(s) = low.record(scene, pc, wall_us, update, waiting) {
+                let t = std::mem::take(&mut game.battle_totals);
+                if s.slow > 0 || borrowed_frames > 0 || game.battle_pressure || t.groups > 0 {
+                    log.event(&format!(concat!("STORY_WINDOW scene={} pc={}-{} frames={} wall_us={} fps={}.{} ",
+                        "over33={} run={} peak_us={} update_us={} waiting={} borrowed={} sustained={} ",
+                        "groups={} stage_hits={} group_hits={} mask_hits={} clipped={} group_passes={} submit_us={}"),
+                        scene,s.pc0,s.pc1,s.frames,s.wall_us,s.fps10()/10,s.fps10()%10,s.slow,s.longest,
+                        s.worst_us,s.update_us,s.waiting,borrowed_frames,s.sustained(),
+                        t.groups,t.stage_hits,t.reused,t.mask_hits,t.clipped,t.passes,t.submit_us));
+                }
+                borrowed_frames = 0;
+            }
+        }
         let step = (now - last).as_secs_f32().mul_add(1000.0, 0.0).min(100.0);
         last = now;
         watchdog::phase(watchdog::INPUT);
@@ -583,7 +608,20 @@ fn run_game(log: &mut DevLog) -> Result<()> {
             game.sound.flush();
         }
         game.system_menu_shown = ui.system_menu_shown();
-        let update_us = perf.as_ref().map(|_| now.elapsed().as_micros() as u64).unwrap_or(0);
+        let update_us = if cfg!(feature = "tsukihime") || perf.is_some() {
+            now.elapsed().as_micros() as u64
+        } else { 0 };
+        #[cfg(feature = "tsukihime")]
+        {
+            game.battle_layers = 0;
+            if game.paused || game.skip || !ui.in_game() || !low.same_scene(game.scene_index) {
+                game.battle_pressure = false;
+                pressure = Default::default();
+                low.reset();
+                game.battle_totals = Default::default();
+                borrowed_frames = 0;
+            }
+        }
         let render_started = perf.as_ref().map(|_| Instant::now());
         watchdog::game(&game);
         watchdog::phase(watchdog::RENDER);
@@ -594,6 +632,12 @@ fn run_game(log: &mut DevLog) -> Result<()> {
         });
         // Protect progress before next-frame input can leave/reset this fault.
         ui.protect_resource_checkpoint(&mut game);
+        #[cfg(feature = "tsukihime")]
+        if ui.in_game() && !game.paused && !game.skip {
+            let (pending, failed) = game.vita_diagnostic_resource();
+            previous = Some((game.scene_index, game.current_pc(), update_us, pending || failed,
+                game.battle_layers != 0));
+        }
         frame += 1;
         watchdog::phase(watchdog::CACHE_MAINTENANCE);
         game.vita_cache_maintenance(&renderer, frame);

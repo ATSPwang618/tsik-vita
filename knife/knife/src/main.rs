@@ -3,6 +3,10 @@
 #[cfg(all(target_os = "vita", not(feature = "vita-gxm")))]
 compile_error!("Vita game build requires --features vita-gxm");
 
+#[cfg(any(test, all(target_os = "vita", feature = "tsukihime")))]
+mod slow_frames;
+#[cfg(any(test, target_os = "vita"))]
+mod prefetch_limit;
 mod assets;
 mod languages;
 mod flow;

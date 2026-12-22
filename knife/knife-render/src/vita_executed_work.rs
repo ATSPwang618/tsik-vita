@@ -92,21 +92,25 @@ fn area_in(vertices: &[Vertex], [w,h]: [u32;2], [left, bottom, right, top]: [f64
         let mut a=[[0.0f64;2]; 8]; let mut n=3;
         for (dst,src) in a.iter_mut().zip(triangle) { *dst=[f64::from(src.pos[0]),f64::from(src.pos[1])]; }
         if a[..3].iter().flatten().any(|v|!v.is_finite()) { continue; }
-        for (axis,edge,greater) in [(0,left,true),(0,right,false),(1,bottom,true),(1,top,false)] {
-            if n==0 { break; }
-            let mut b=[[0.0;2];8]; let mut count=0;
-            let inside=|p:[f64;2]| if greater {p[axis]>=edge} else {p[axis]<=edge};
-            let mut prev=a[n-1]; let mut pin=inside(prev);
-            for &cur in &a[..n] {
-                let cin=inside(cur);
-                if pin!=cin {
-                    let t=(edge-prev[axis])/(cur[axis]-prev[axis]);
-                    b[count]=[prev[0]+t*(cur[0]-prev[0]),prev[1]+t*(cur[1]-prev[1])]; count+=1;
+        // Area is also input to stage cropping, even with telemetry off.
+        // Fully contained triangles keep the same winding and summation order.
+        if !a[..3].iter().all(|&[x, y]| x >= left && x <= right && y >= bottom && y <= top) {
+            for (axis,edge,greater) in [(0,left,true),(0,right,false),(1,bottom,true),(1,top,false)] {
+                if n==0 { break; }
+                let mut b=[[0.0;2];8]; let mut count=0;
+                let inside=|p:[f64;2]| if greater {p[axis]>=edge} else {p[axis]<=edge};
+                let mut prev=a[n-1]; let mut pin=inside(prev);
+                for &cur in &a[..n] {
+                    let cin=inside(cur);
+                    if pin!=cin {
+                        let t=(edge-prev[axis])/(cur[axis]-prev[axis]);
+                        b[count]=[prev[0]+t*(cur[0]-prev[0]),prev[1]+t*(cur[1]-prev[1])]; count+=1;
+                    }
+                    if cin { b[count]=cur; count+=1; }
+                    prev=cur; pin=cin;
                 }
-                if cin { b[count]=cur; count+=1; }
-                prev=cur; pin=cin;
+                a=b; n=count;
             }
-            a=b; n=count;
         }
         if n<3 { continue; }
         let mut twice=0.0;
@@ -254,6 +258,19 @@ mod tests {
         let mut half=full;for v in &mut half{v.pos[0]=(v.pos[0]+1.)*0.5;}
         assert_eq!(area(&half,[100,50]),2500);
         let mut outside=full;for v in &mut outside{v.pos[0]+=2.;}assert_eq!(area(&outside,[100,50]),0);
+    }
+    #[test]
+    fn area_fast_path_preserves_winding_multiplicity_and_partial_clipping() {
+        let mut pair = super::super::fullscreen_verts([1.;4]);
+        for v in &mut pair { v.pos[0] *= 0.5; v.pos[1] *= 0.5; }
+        let mut reversed = pair.clone();
+        reversed.reverse();
+        let mut crossing = pair.clone();
+        for v in &mut crossing { v.pos[0] += 1.; }
+        let vertices = [pair.as_slice(), reversed.as_slice(), crossing.as_slice()].concat();
+        assert_eq!(area(&vertices, [960,540]), 324_000);
+        assert_eq!(area_in(&vertices, [960,540], [-0.5,-0.5,0.5,0.5]), 259_200);
+        assert_eq!(area_in(&vertices, [960,540], [0.5,-1.,1.,1.]), 64_800);
     }
     #[test]fn chain_tracks_two_ops_without_doubling_native_draw_totals(){
         let op7=work(EffectShader::PsChain2,[7.,7.,100.,50.,-1.,0.,0.,0.]);

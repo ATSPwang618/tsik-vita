@@ -52,14 +52,19 @@ mod tests {
     fn assets_location_works_but_explicit_root_disable_wins() {
         let root = std::env::temp_dir().join(format!("knife-perf-switch-{}", std::process::id()));
         std::fs::create_dir_all(root.join("assets")).unwrap();
+        assert!(!console_enabled(&root, false).unwrap());
+        assert!(console_enabled(&root, true).unwrap());
         assert_eq!(find_enabled(&root).unwrap(), None);
         let asset_flag = root.join("assets/perf-enable.txt");
         std::fs::write(&asset_flag, b"1").unwrap();
+        assert!(console_enabled(&root, false).unwrap());
         assert_eq!(find_enabled(&root).unwrap(), Some(asset_flag));
         let root_flag = root.join("perf-enable.txt");
         std::fs::write(&root_flag, b"0").unwrap();
+        assert!(!console_enabled(&root, true).unwrap());
         assert_eq!(find_enabled(&root).unwrap(), None);
         std::fs::write(&root_flag, b"\xef\xbb\xbf1\r\n").unwrap();
+        assert!(console_enabled(&root, false).unwrap());
         assert_eq!(find_enabled(&root).unwrap(), Some(root_flag.clone()));
         std::fs::write(&root_flag, vec![b'1'; 513]).unwrap();
         assert_eq!(find_enabled(&root).unwrap(), None);

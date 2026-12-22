@@ -26,6 +26,7 @@ struct Entry {
 #[derive(Default)]
 pub(super) struct Cache {
     entries: Vec<Entry>,
+    pub(super) frame_mask_hits: usize,
     clock: u64,
     frame: u64,
     retained: HashSet<usize>,
@@ -68,6 +69,7 @@ impl Cache {
     pub(super) fn clear(&mut self) { self.trim(0); }
 
     pub(super) fn begin_frame(&mut self) {
+        self.frame_mask_hits = 0;
         self.finish_retained();
         self.frame = self.frame.saturating_add(1);
         for i in (0..self.entries.len()).rev() {
@@ -96,7 +98,7 @@ impl Cache {
         if opaque { return key; }
         key.extend(clip.unwrap_or([0; 4]).map(u64::from));
         for q in quads {
-            let input = q.render_key(); key.push(input.len() as u64); key.extend(input);
+            q.append_sized_render_key(&mut key);
         }
         key
     }
@@ -113,11 +115,18 @@ impl Cache {
             || pair[0].tex.width != pair[1].tex.width || pair[0].tex.height != pair[1].tex.height {
             return None;
         }
-        let keys: Vec<_> = producers.iter().zip(clips).zip(opaque_masks)
-            .map(|((group, clip), &opaque)| [
-                Self::key(pair, 0, &group[0], *clip, false),
-                Self::key(pair, 1, &group[1], None, opaque),
-            ]).collect();
+        let mut keys = Vec::with_capacity(producers.len());
+        for ((group, clip), &opaque) in producers.iter().zip(clips).zip(opaque_masks) {
+            let next = [Self::key(pair, 0, &group[0], *clip, false),
+                        Self::key(pair, 1, &group[1], None, opaque)];
+            // Each kind needs at least one owner. A second distinct pair
+            // cannot fit the two-entry stable budget. Reject before building
+            // all remaining keys; the normal draw path is still untouched.
+            if memory_budget::GPU_GROUP_ENTRIES == 2 && keys.first().is_some_and(|first| first != &next) {
+                return None;
+            }
+            keys.push(next);
+        }
         let mut unique: [Vec<&Vec<u64>>; 2] = [Vec::new(), Vec::new()];
         for pair in &keys {
             for (k, key) in pair.iter().enumerate() {
@@ -203,7 +212,12 @@ impl Cache {
         if !fresh || !allowed {
             knife_perf::add(Metric::GroupCacheBypass, 0, quads.len() as u64);
             self.invalidate(identity(&pair[kind]));
-            r.draw(enc, &pair[kind], fresh.then_some([0.0; 4]), quads);
+            if fresh && clip.is_some() {
+                r.try_draw_group_cached_producer(enc, &pair[kind], quads, clip)
+                    .expect("recording clipped group producer");
+            } else {
+                r.draw(enc, &pair[kind], fresh.then_some([0.0; 4]), quads);
+            }
             self.publish_bytes();
             return;
         }
@@ -212,6 +226,7 @@ impl Cache {
             && e.version == e.target.tex.render_identity()
             && e.dependencies.iter().all(|d| d.upgrade().is_some()))
         {
+            self.frame_mask_hits += usize::from(kind == 1);
             e.last_use = self.clock;
             e.last_frame = self.frame;
             pair[kind] = clone_target(&e.target);
@@ -242,7 +257,8 @@ impl Cache {
             } else if self.retained.is_empty() && room
                 && r.vita_cache_headroom().is_ok_and(|n| n >= bytes + ALLOCATION_SPARE) {
                 replacement = r.try_create_scene_target(pair[kind].tex.width,
-                    pair[kind].tex.height, if kind == 0 { "group pixel" } else { "group mask" }).ok();
+                    pair[kind].tex.height, if kind == 0 { "group pixel" } else { "group mask" }).ok()
+                    .filter(|t| t.tex.physical_size() == pair[kind].tex.physical_size());
             }
             if replacement.is_none() {
                 if let Some(index) = self.entries.iter().enumerate()

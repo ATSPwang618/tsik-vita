@@ -53,6 +53,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../vita/jpeg_hw.c");
     println!("cargo:rerun-if-changed=../vita/jpeg_hw.h");
     println!("cargo:rerun-if-changed=../vita/jpeg_hw_driver.h");
+    println!("cargo:rerun-if-changed=../vita/movie_gxm.inc");
     println!("cargo:rerun-if-changed=../vita/movie_player.c");
     println!("cargo:rerun-if-changed=../vita/movie_player.h");
     println!("cargo:rerun-if-changed=../vita/shaders/generated/shaders.h");

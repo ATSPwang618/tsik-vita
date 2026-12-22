@@ -1133,7 +1133,7 @@ int32_t kv_gxm_begin_target(KvGxm *g, KvGxmTexture *t, const float *clear, int32
         const uint64_t clear_start = kv_probe_now();
         CHECK(g, kv_gxm_draw_quad(g, NULL, (float[]){0,0,WIDTH,CONTENT_H},
             (float[]){0,0,1,1}, clear, 0));
-        kv_gxm_timing_counters.clear_us += kv_probe_now() - clear_start;
+        kv_probe_add(&kv_gxm_timing_counters.clear_us, NULL, clear_start);
     }
     kv_probe_add(&kv_gxm_timing_counters.begin_target_us,
         &kv_gxm_timing_counters.begin_target_calls, begin_start);
@@ -1430,7 +1430,7 @@ static int32_t draw_effect_inner(KvGxm *g, const KvEffectVertex *vertices, uint3
     if (layout) CHECK(g, sceGxmSetVertexStream(g->context, 1,
         layout == EFFECT_STREAM_CONSTANT ? (uint8_t *)destination + count * sizeof(Vertex)
             : (uint8_t *)g->indices.base + 16));
-    kv_gxm_timing_counters.draw_cpu_us += kv_probe_now() - cpu_start;
+    kv_probe_add(&kv_gxm_timing_counters.draw_cpu_us, NULL, cpu_start);
     const uint64_t gxm_start = kv_probe_now();
     phase = kv_perf_begin();
     for (uint32_t i = 0; i < 4; ++i) if (sampler_mask & (1U << i)) texture_use(g, textures[i]);
@@ -1439,8 +1439,7 @@ static int32_t draw_effect_inner(KvGxm *g, const KvEffectVertex *vertices, uint3
     CHECK(g, draw_result);
     if (effect_ps_shader(shader) || (shader >= 144 && shader < 168)) scene_ps_use(g, (uint32_t)params[0]);
     if (effect_chain_variant(shader)) scene_ps_use(g, (uint32_t)params[1]);
-    kv_gxm_timing_counters.draw_gxm_us += kv_probe_now() - gxm_start;
-    ++kv_gxm_timing_counters.draw_calls;
+    kv_probe_add(&kv_gxm_timing_counters.draw_gxm_us, &kv_gxm_timing_counters.draw_calls, gxm_start);
     e->used += count; ++g->stats.draws;
     return 0;
 }

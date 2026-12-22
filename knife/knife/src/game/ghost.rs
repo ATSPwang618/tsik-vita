@@ -205,6 +205,10 @@ impl Ghost {
         // vertex colours 0xAARRGGBB: ((int)bright + 255) in one channel, built with the exe's wrapping maths
         let v = bright as i32 + 255;
         let words = [(v << 16).wrapping_sub(0x0100_0000), (v << 8).wrapping_sub(0x0100_0000), v.wrapping_sub(0x0100_0000)];
+        // On Vita the caller just copied the immutable stage into canvas.
+        // Read it directly for all three channels; only canvas receives the
+        // overlay. Desktop keeps its independent capture contract.
+        #[cfg(not(target_os = "vita"))]
         r.copy_target(enc, canvas, src);
         let full = [0.0, 0.0, w, h];
         for (c, (word, [ox, oy])) in words.into_iter().zip(offs).enumerate() {

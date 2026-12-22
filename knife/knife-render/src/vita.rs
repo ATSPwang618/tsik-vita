@@ -437,8 +437,13 @@ impl NativeTexture {
         } else { CoverageBound::Unknown }
     }
     fn predict_coverage(&self, encoder: u64, bound: CoverageBound) {
+        let previous = self.coverage.get();
+        let version = self.content_version.get();
+        let base = if previous.pending == encoder && previous.version == version {
+            previous.base
+        } else { version };
         self.changed();
-        self.coverage.set(coverage::Stamp { version: self.content_version.get(), pending: encoder, bound });
+        self.coverage.set(coverage::Stamp { base, version: self.content_version.get(), pending: encoder, bound });
     }
     fn resident_id(&self) -> Result<TextureId> {
         self.id.borrow().clone().context("texture is not resident in GXM")
@@ -674,6 +679,7 @@ fn analyse_passes(commands: &[Command]) -> (u64, u64) {
 
 /// One flag per pass, in submission order: does this pass sample a target that an earlier
 /// pass in the same frame wrote? A Finish is only needed for those.
+#[cfg(target_os = "vita")]
 fn pass_finish_flags(commands: &[Command]) -> Vec<bool> {
     // RAW: a pass samples a target an earlier pass wrote.
     let mut written: std::collections::HashSet<usize> = std::collections::HashSet::new();
@@ -790,6 +796,11 @@ enum Command {
 }
 
 impl CommandEncoder {
+    /// Recorded render passes and target copies, not elapsed GPU time.
+    pub fn vita_recorded_passes(&self) -> usize {
+        self.commands.iter().filter(|cmd| matches!(cmd, Command::Begin { .. } | Command::Copy { .. })).count()
+    }
+
     fn append<C>(&mut self, commands: C) -> Result<()>
     where C: AsRef<[Command]> + IntoIterator<Item = Command> {
         let _record = Scope::new(Metric::CommandAppend);
@@ -834,18 +845,20 @@ impl CommandEncoder {
                 return Err(error);
             }
         };
-        let mut work_target = self.coverage_open.clone();
+        // Size and role are constant for the entire pass. In particular, do
+        // not lock the target label table and clone a String per particle.
+        let work_info = |target: &NativeTexture| (target.size, scene_kind(target));
+        let mut work_target = self.coverage_open.as_deref().map(work_info);
         self.coverage_open = coverage::record(commands.as_ref(), self.coverage_id, self.coverage_open.take());
         // Coalesce a run of draws that share every bound state into one submission, the
         // way the reference Vita renderer batches quads: the driver cost is per draw, and
         // a heavy frame issues 60-95 of them.
         for mut command in commands {
             match &mut command {
-                Command::Begin { target, .. } => work_target = Some(target.clone()),
+                Command::Begin { target, .. } => work_target = Some(work_info(target)),
                 Command::End => work_target = None,
                 Command::Draw { work, vertices, shader, blend, params, .. } => {
-                    let size = work_target.as_ref().map_or([0;2], |target|target.size);
-                    let role = work_target.as_ref().map_or(0, |target|scene_kind(target));
+                    let (size, role) = work_target.unwrap_or_default();
                     *work = executed_work::DrawWork::prepare(*shader,*blend,*params,vertices,size,role);
                 }
                 _ => {},
@@ -933,13 +946,26 @@ impl Quad {
     /// Unlike a digest this can be compared without collision assumptions.
     /// The cache must also keep a live/weak source owner to reject pointer reuse.
     pub fn render_key(&self) -> Vec<u64> {
+        let mut out = Vec::with_capacity(80);
+        self.append_render_key(&mut out);
+        out
+    }
+
+    /// Append directly to a producer key without a separate Vec per layer.
+    pub fn append_sized_render_key(&self, out: &mut Vec<u64>) {
+        let length_at = out.len();
+        out.push(0);
+        self.append_render_key(out);
+        out[length_at] = (out.len() - length_at - 1) as u64;
+    }
+
+    fn append_render_key(&self, out: &mut Vec<u64>) {
         let texture = |tex: &GpuTexture, out: &mut Vec<u64>| {
             let (id, generation) = tex.render_identity();
             out.extend([id as u64, generation, u64::from(tex.width), u64::from(tex.height)]);
             out.extend(tex.physical_size().map(u64::from));
         };
-        let mut out = Vec::with_capacity(80);
-        texture(&self.tex, &mut out);
+        texture(&self.tex, out);
         let (blend, op) = match self.blend {
             Blend::Alpha => (0, 0), Blend::Add => (1, 0), Blend::Sub => (2, 0),
             Blend::Multiply => (3, 0), Blend::Screen => (4, 0), Blend::Opaque => (5, 0),
@@ -950,25 +976,24 @@ impl Quad {
         let floats = |values: &[f32], out: &mut Vec<u64>| {
             out.extend(values.iter().map(|v| u64::from(v.to_bits())));
         };
-        for p in self.pos { floats(&p, &mut out); }
-        for p in self.uv { floats(&p, &mut out); }
-        floats(&self.color, &mut out);
-        for p in self.haze { floats(&p, &mut out); }
+        for p in self.pos { floats(&p, out); }
+        for p in self.uv { floats(&p, out); }
+        floats(&self.color, out);
+        for p in self.haze { floats(&p, out); }
         out.push(u64::from(self.clip.is_some()));
-        if let Some(clip) = self.clip { for p in clip { floats(&p, &mut out); } }
+        if let Some(clip) = self.clip { for p in clip { floats(&p, out); } }
         out.push(u64::from(self.soft.is_some()));
         if let Some(m) = self.soft {
-            floats(&m.inner, &mut out); floats(&m.pivot, &mut out);
-            floats(&[m.rot, m.radius, m.fill], &mut out);
+            floats(&m.inner, out); floats(&m.pivot, out);
+            floats(&[m.rot, m.radius, m.fill], out);
             out.extend([u64::from(m.row), u64::from(m.texels)]);
         }
         out.push(u64::from(self.rule.is_some()));
         if let Some(rule) = &self.rule {
-            texture(&rule.tex, &mut out);
-            floats(&[rule.progress, rule.soft], &mut out);
+            texture(&rule.tex, out);
+            floats(&[rule.progress, rule.soft], out);
             out.extend([u64::from(rule.flip), u64::from(rule.invert)]);
         }
-        out
     }
 
     pub fn scaled(mut self, s: f32) -> Self {
@@ -1136,7 +1161,7 @@ impl Renderer {
 
     /// # Safety
     /// Caller guarantees the GPU-mapped frame allocation outlives the last
-    /// submitted sampling command; this call finishes prior commands first.
+    /// submitted sampling command; rebind verifies prior use is complete or waits.
     #[cfg(target_os = "vita")]
     pub unsafe fn try_movie_rebind(&self, tex: &TexRef, frame: *const u8, width: u32, height: u32) -> Result<()> {
         self.check_texture(tex)?;
@@ -2320,7 +2345,7 @@ impl Renderer {
                 continue;
             }
             #[cfg(target_os = "vita")]
-            {
+            if knife_perf::enabled() {
                 // Bucket by source texture area: only small images can share an atlas page.
                 let area = u64::from(q.tex.width) * u64::from(q.tex.height);
                 let bucket = if area <= 65_536 { 0 } else if area <= 262_144 { 1 } else { 2 };
@@ -2972,7 +2997,9 @@ impl Renderer {
         self.check_target(canvas)?;
         encoder.close_pass();
         #[cfg(target_os = "vita")]
-        {
+        let profile = knife_perf::enabled();
+        #[cfg(target_os = "vita")]
+        if profile {
             frame_metrics::QUADS.fetch_add((encoder.vertex_bytes / (std::mem::size_of::<Vertex>() * 6)) as u64,
                 std::sync::atomic::Ordering::Relaxed);
             let (total, needing) = analyse_passes(&encoder.commands);
@@ -2980,22 +3007,22 @@ impl Renderer {
             frame_metrics::PASS_NEEDING.fetch_add(needing, std::sync::atomic::Ordering::Relaxed);
         }
         #[cfg(target_os = "vita")]
-        let exec_start = std::time::Instant::now();
+        let exec_start = profile.then(std::time::Instant::now);
         coverage::before_submit(&mut encoder.commands, encoder.coverage_id);
         execute_with_admission(&self.device, &encoder.commands, &mut admit)?;
         coverage::finish(&encoder.commands, encoder.coverage_id, true);
         #[cfg(target_os = "vita")]
-        frame_metrics::add(&frame_metrics::EXEC_US, exec_start);
+        if let Some(start) = exec_start { frame_metrics::add(&frame_metrics::EXEC_US, start); }
         if !self.hidden {
             let id = canvas.tex.native.resident_id()?;
             #[cfg(target_os = "vita")]
-            let present_start = std::time::Instant::now();
+            let present_start = profile.then(std::time::Instant::now);
             self.device.call(|g| g.present_canvas(&id))?;
             #[cfg(target_os = "vita")]
-            frame_metrics::add(&frame_metrics::PRESENT_US, present_start);
+            if let Some(start) = present_start { frame_metrics::add(&frame_metrics::PRESENT_US, start); }
         }
         #[cfg(target_os = "vita")]
-        frame_metrics::FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if profile { frame_metrics::FRAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
         if knife_perf::optimizations::enabled(knife_perf::optimizations::COMPACT_STREAM) {
             // Native submission has copied vertices; resource owners are retired by native completion.
             let mut commands = std::mem::take(&mut encoder.commands);
@@ -3657,10 +3684,6 @@ fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut Fra
         }
     }
     device.call(|g| g.begin_batch(basic_quads, effect_vertices))?;
-    let finish_flags = pass_finish_flags(commands);
-    #[cfg(not(target_os = "vita"))]
-    let _ = &finish_flags;
-    let mut begin_index = 0usize;
     let reject_occluded = knife_perf::optimizations::enabled(knife_perf::optimizations::STAGE_OPAQUE_COVER);
     let crop_stage_alpha = knife_perf::optimizations::enabled(knife_perf::optimizations::STAGE_ALPHA_REGION);
     device.call(|g| {
@@ -3705,9 +3728,7 @@ fn execute_with_admission(device: &Device, commands: &[Command], admit: &mut Fra
                     // GPU scene dependency and preserves each arena until completion.
                     #[cfg(target_os = "vita")]
                     let wait_start = last_pass_label.as_ref().map(|_| std::time::Instant::now());
-                    let finish_before = { let _ = finish_flags.get(begin_index); true };
-                    begin_index += 1;
-                    let result = g.begin_target_flags(&id, *clear, finish_before);
+                    let result = g.begin_target_flags(&id, *clear, true);
                     #[cfg(target_os = "vita")]
                     let result = result.map_err(|error| {
                         let label = target_labels::get(Rc::as_ptr(target) as usize).unwrap_or_default();
@@ -3939,7 +3960,7 @@ fn quad_vertices_inner(q: &Quad, [tw, th]: [f32; 2], scale: [f32; 2],
         [q.pos[i][0], q.pos[i][1], q.uv[i][0], q.uv[i][1]]);
     let clipped;
     let poly: &[[f32; 4]] = if let Some(clip) = &q.clip {
-        clipped = clip_poly(corners.to_vec(), clip);
+        clipped = clipped_quad(&corners, clip);
         &clipped
     } else { &corners };
     let mk = |p: [f32; 4]| Vertex {
@@ -3993,6 +4014,29 @@ fn quad_vertices_inner(q: &Quad, [tw, th]: [f32; 2], scale: [f32; 2],
         "quad interpolation overflowed its native coordinates"
     );
     Ok(vertices)
+}
+
+/// The title particles share a top-left scissor. Borrow the original corners
+/// for fully visible particles; strict separation also avoids allocating for
+/// invisible ones. Keep the exact polygon/UV interpolation for boundary hits.
+fn clipped_quad<'a>(corners: &'a [[f32; 4]; 4], clip: &[[f32; 2]; 4])
+    -> std::borrow::Cow<'a, [[f32; 4]]>
+{
+    use std::borrow::Cow;
+    let [w, h] = clip[2];
+    if w >= 1. && h >= 1. && w <= CANVAS_W as f32 && h <= CANVAS_H as f32
+        && *clip == [[0., 0.], [w, 0.], [w, h], [0., h]]
+    {
+        if corners.iter().all(|&[x,y,_,_]| x >= 0. && x <= w && y >= 0. && y <= h) {
+            return Cow::Borrowed(corners);
+        }
+        if corners.iter().all(|p| p[0] < 0.) || corners.iter().all(|p| p[0] > w)
+            || corners.iter().all(|p| p[1] < 0.) || corners.iter().all(|p| p[1] > h)
+        {
+            return Cow::Borrowed(&[]);
+        }
+    }
+    Cow::Owned(clip_poly(corners.to_vec(), clip))
 }
 
 /// Sutherland-Hodgman with all four carried coordinates interpolated at crossings.

@@ -13,8 +13,16 @@ impl GroupCut {
         let versions = sources.each_ref().map(|source| source.content_version.get());
         Self { sources, versions, color }
     }
-    fn valid(&self) -> bool {
-        self.sources.iter().zip(self.versions).all(|(source, version)| source.content_version.get() == version)
+    fn valid(&self, encoder: u64) -> bool {
+        self.sources.iter().zip(self.versions).all(|(source, version)| {
+            let current = source.content_version.get();
+            let stamp = source.coverage.get();
+            // A later producer in this same ordered stream cannot change an
+            // earlier sample. Only accept an unbroken chain of local writes;
+            // a CPU upload, foreign encoder or cancellation breaks the chain.
+            current == version || (stamp.pending == encoder && stamp.version == current
+                && stamp.base <= version && version < current)
+        })
     }
 }
 
@@ -23,13 +31,15 @@ pub(super) fn encoder_id() -> u64 { NEXT_ENCODER.fetch_add(1, Ordering::Relaxed)
 
 #[derive(Clone, Copy)]
 pub(super) struct Stamp {
+    /// Version just before the continuous run of writes by `pending`.
+    pub base: u64,
     pub version: u64,
     pub pending: u64,
     pub bound: CoverageBound,
 }
 impl Stamp {
     pub const fn unknown(version: u64) -> Self {
-        Self { version, pending: 0, bound: CoverageBound::Unknown }
+        Self { base: version, version, pending: 0, bound: CoverageBound::Unknown }
     }
 }
 
@@ -128,7 +138,7 @@ pub(super) fn invalidate(commands: &[Command]) { destinations(commands, NativeTe
 pub(super) fn before_submit(commands: &mut [Command], id: u64) {
     let enabled = knife_perf::optimizations::enabled(knife_perf::optimizations::GROUP_BOUNDS);
     let cuts_invalid = commands.iter().any(|command| match command {
-        Command::GroupCut(cut) => !enabled || !cut.valid(), _ => false,
+        Command::GroupCut(cut) => !enabled || !cut.valid(id), _ => false,
     });
     if cuts_invalid {
         // Restoring every cut also covers dependencies between group outputs in

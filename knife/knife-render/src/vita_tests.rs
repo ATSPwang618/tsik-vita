@@ -3057,6 +3057,170 @@ fn darken2_recording_uses_only_the_plain_source_and_falls_back_before_omitting_s
     }
 }
 
+#[test]
+fn stage_keys_append_length_and_exact_words_without_replacing_previous_inputs() {
+    let (r, _) = setup();
+    let mut combined = vec![0x1234];
+    let mut expected = combined.clone();
+    for mut q in stage_prefix_frame(&r, 0.5) {
+        for clip in [None, Some([[1.,2.], [7.,2.], [7.,9.], [1.,9.]])] {
+            q.clip = clip;
+            let words = q.render_key();
+            expected.push(words.len() as u64);
+            expected.extend(words);
+            q.append_sized_render_key(&mut combined);
+        }
+    }
+    assert_eq!(combined, expected);
+}
+
+#[test]
+fn opaque_bc1_stage_cover_culls_only_hidden_fixed_blends_and_rechecks_reloads() {
+    use knife_perf::optimizations::{STAGE_OPAQUE_COVER, SHADER_SPECIALIZATION};
+    let _opts = OptimizationScope::set(STAGE_OPAQUE_COVER | SHADER_SPECIALIZATION);
+    let (mut r, control) = setup();
+    control.borrow_mut().shader_capabilities = 1 << 22;
+    let stage = r.create_scene_target(CANVAS_W, CANVAS_H, "stage");
+    let canvas = r.create_composite_target(CANVAS_W, CANVAS_H, "canvas");
+    let bytes = gxt_fixture([724, 430], 0x8500_0000);
+    let reload = Rc::new(RefCell::new(bytes.clone()));
+    let src = r.defer_gxt_altered_reload([1448,860], [724,430], &bytes, "IMG0597",
+        { let data = reload.clone(); Rc::new(move || Ok(data.borrow().clone())) }, extract_test_gxt).unwrap();
+    let full = [0., 0., CANVAS_W as f32, CANVAS_H as f32];
+    let base = Quad::rect(r.white.clone(), full, [0.3,0.4,0.5,1.]);
+    let cover = Quad::rect(src.clone(), full, [1.;4]);
+    let run = |r: &mut Renderer, target: &RenderTarget, bottom: &Quad, top: &Quad| {
+        let mut enc = r.encoder();
+        r.try_draw(&mut enc, target, Some([0.,0.,0.,1.]), &[bottom.clone(),top.clone()]).unwrap();
+        control.borrow_mut().events.clear();
+        r.try_present(enc, target).unwrap();
+        control.borrow().events.iter().filter_map(|e| match e {
+            Event::Draw { textures, .. } => textures[0], _ => None,
+        }).collect::<Vec<_>>()
+    };
+    let kept = run(&mut r, &stage, &base, &cover);
+    assert_eq!(kept, vec![src.native.resident_id().unwrap().0]);
+    // A later full cover may hide a previous one; do not stop at the first.
+    let other_bytes = gxt_fixture([480, 270], 0x8500_0000);
+    let other = r.defer_gxt_altered_reload([960,540], [480,270], &other_bytes, "img0364",
+        { let b = other_bytes.clone(); Rc::new(move || Ok(b.clone())) }, extract_test_gxt).unwrap();
+    let mut enc = r.encoder();
+    let mut top = Quad::rect(other.clone(), full, [1.;4]);
+    for v in &mut top.pos { v[0] = v[0] * 1.1 - 10.; v[1] = v[1] * 1.1 - 10.; }
+    r.try_draw(&mut enc, &stage, Some([0.,0.,0.,1.]), &[base.clone(),cover.clone(),top]).unwrap();
+    control.borrow_mut().events.clear();
+    r.try_present(enc, &stage).unwrap();
+    let survivors = control.borrow().events.iter().filter_map(|e| match e {
+        Event::Draw { textures, .. } => textures[0], _ => None,
+    }).collect::<Vec<_>>();
+    assert_eq!(survivors, vec![other.native.resident_id().unwrap().0]);
+    assert_eq!(run(&mut r, &canvas, &base, &cover).len(), 2);
+    let mut partial = cover.clone();
+    partial.color[3] = 0.999;
+    assert_eq!(run(&mut r, &stage, &base, &partial).len(), 2);
+    partial = cover.clone();
+    for v in &mut partial.pos { v[0] += 1.; }
+    assert_eq!(run(&mut r, &stage, &base, &partial).len(), 2);
+    partial = cover.clone();
+    partial.shade = Shade::Fill;
+    assert_eq!(run(&mut r, &stage, &base, &partial).len(), 2);
+    let mut changes_alpha = base.clone();
+    changes_alpha.blend = Blend::Over;
+    assert_eq!(run(&mut r, &stage, &changes_alpha, &cover).len(), 2);
+    { let _off = OptimizationScope::set(SHADER_SPECIALIZATION);
+      assert_eq!(run(&mut r, &stage, &base, &cover).len(), 2); }
+    // The previous proof must not survive a reload with the same descriptor
+    // but a transparent selector in the final backing block.
+    evict_deferred(&r.device, &src.native).unwrap();
+    *reload.borrow_mut().last_mut().unwrap() = 0xc0;
+    assert_eq!(run(&mut r, &stage, &base, &cover).len(), 2);
+}
+
+#[test]
+fn particle_clip_borrows_trivial_quads_and_preserves_boundary_uvs() {
+    use std::borrow::Cow;
+    for h in [519., 680.] {
+        let clip = [[0., 0.], [1920., 0.], [1920., h], [0., h]];
+        for (x, y, borrowed) in [
+            (0., 0., true), (610., h-8., true), (800., h+1., true),
+            (-9., 1., true), (1921., 400., true), (10., -10., true),
+            (-8., 10., false), (10., h, false), (1916., 10., false),
+            (500., h-0.25, false), (-1., -1., false),
+        ] {
+            // Reversed U as a spinning shard flips over.
+            let q = [[x,y,1.,0.], [x+8.,y,0.,0.], [x+8.,y+8.,0.,1.], [x,y+8.,1.,1.]];
+            let result = clipped_quad(&q, &clip);
+            assert_eq!(result.as_ref(), clip_poly(q.to_vec(), &clip));
+            assert_eq!(matches!(result, Cow::Borrowed(_)), borrowed, "{x} {y}");
+            for other in [[clip[3],clip[2],clip[1],clip[0]], [[0.,0.],[60.,5.],[70.,90.],[0.,80.]], [[0.;2];4]] {
+                assert_eq!(clipped_quad(&q, &other).as_ref(), clip_poly(q.to_vec(), &other));
+            }
+        }
+    }
+}
+
+#[test]
+fn battle_prefix_borrows_idle_scene_only_after_stable_repeated_inputs() {
+    let (mut r, control) = setup();
+    let stage = r.create_scene_target(CANVAS_W, CANVAS_H, "stage");
+    let scene = r.create_scene_target(CANVAS_W, CANVAS_H, "scene");
+    let baseline = r.vita_cache_headroom().unwrap();
+    let mut memo = stage_prefix::BattlePrefix::default();
+    let mut draw = |shift: usize, change: bool, expected: usize| {
+        let mut quads = vec![Quad::rect(r.white.clone(), [0.,0.,1920.,1080.], [1.;4]); 10];
+        for i in 0..7 { if i % 2 == 1 { quads[i].blend = Blend::Add; } }
+        if change { quads[0].color[0] = 0.9; }
+        quads[7].pos[0][0] = shift as f32;
+        let suffix = quads[7..].iter().map(Quad::render_key).collect::<Vec<_>>();
+        let mut enc = r.encoder();
+        let n = memo.apply(&mut r, &mut enc, &stage, &scene, [0.,0.,0.,1.], &mut quads);
+        assert_eq!(n,expected);
+        if n != 0 {
+            assert!(Arc::ptr_eq(&quads[0].tex,&scene.tex));
+            assert_eq!(quads[1..].iter().map(Quad::render_key).collect::<Vec<_>>(),suffix);
+            assert_eq!(enc.commands.is_empty(),shift==3);
+        }
+        r.try_draw(&mut enc,&stage,Some([0.,0.,0.,1.]),&quads).unwrap();
+        control.borrow_mut().events.clear();
+        r.try_present(enc,&stage).unwrap();
+        assert_eq!(r.vita_cache_headroom().unwrap(),baseline);
+        control.borrow().events.iter().filter(|e| matches!(e, Event::Draw{..})).count()
+    };
+    let old = draw(0,false,0);
+    draw(1,false,0);
+    draw(2,false,7);
+    assert!(draw(3,false,7) < old);
+    scene.tex.native.changed();
+    draw(4,false,7); // a different scene writer forces an actual rebuild
+    draw(5,true,0);
+}
+
+#[test]
+fn zero_budget_skips_prefix_and_ring_planning_even_with_profiling() {
+    use knife_perf::memory_budget::{GPU_STAGE_PREFIX_BYTES, GPU_TARGET_RING_BYTES};
+    if GPU_STAGE_PREFIX_BYTES != 0 || GPU_TARGET_RING_BYTES != 0 { return; }
+    let _options = OptimizationScope::set(knife_perf::optimizations::IMPLEMENTED);
+    let (mut r, _) = setup();
+    let mut target = r.create_scene_target(CANVAS_W, CANVAS_H, "stage");
+    let mut cache = stage_prefix::Cache::default();
+    let mut ring = producer_reuse::Ring::default();
+    let mut enc = r.encoder();
+    let metrics = [Metric::StagePrefixBypass, Metric::StagePrefixMiss, Metric::TargetRingBypass];
+    let before = metrics.map(knife_perf::get);
+    let previous = knife_perf::enabled();
+    knife_perf::set_enabled(true);
+    for shift in 0..3 {
+        let mut quads = stage_prefix_frame(&r, shift as f32);
+        assert!(!cache.apply_to_run(&mut r, &mut enc, &target, [0.,0.,0.,1.], &mut quads, true));
+        ring.rotate(&r, &enc, &mut target, &quads, 1);
+    }
+    knife_perf::set_enabled(previous);
+    for (metric, old) in metrics.into_iter().zip(before) {
+        assert_eq!(knife_perf::get(metric).delta(old).calls, 0, "{metric:?}");
+    }
+    assert!(enc.commands.is_empty());
+}
+
 fn stage_prefix_frame(r: &Renderer, shift: f32) -> Vec<Quad> {
     let full = [0., 0., CANVAS_W as f32, CANVAS_H as f32];
     let mut quads = [Blend::Alpha, Blend::Ps(PsOp::Overlay), Blend::Ps(PsOp::HardLight),
@@ -3307,6 +3471,142 @@ fn quantized_graph(commands:&[Command], state:&mut HashMap<usize,QuantizedSurfac
                 state.insert(id,QuantizedSurface::Draw {previous:Box::new(old),shader:*shader as u32,
                     blend:*blend as u32,inputs,params:params.map(f32::to_bits),vertices:words});
             }
+        }
+    }
+}
+
+fn battle_frame(r: &Renderer, groups: usize, phase: f32, moving: usize) -> Vec<group_batch::Draw> {
+    use group_batch::Draw::*;
+    let full = [0., 0., 128., 128.];
+    let mut draws = Vec::new();
+    for i in 0..groups {
+        let q = Quad::rect(r.white.clone(), full, [1.; 4]);
+        let mut px = q.clone();
+        px.color[0] = if i == moving { phase } else { 0.5 };
+        let mask = Quad::rect(r.white.clone(), [8. + i as f32, 8., 32., 32.], [1.; 4]);
+        draws.extend([Stage(q), Mask { quad: mask, clear: true }, Pixel { quad: px, clear: true },
+            Composite { blend: Blend::Alpha, alpha: 0.8 }]);
+    }
+    draws.push(Stage(Quad::rect(r.white.clone(), full, [phase; 4])));
+    draws
+}
+
+#[test]
+fn battle_groups_reuse_only_the_stable_prefix_and_keep_the_final_pair() {
+    use knife_perf::optimizations as opt;
+    let _opts = OptimizationScope::set(opt::GROUP_FUSED | opt::PRODUCER_REUSE | opt::GROUP_MASK_CLIP);
+    for (groups, moving) in [(2, 1), (4, 1), (4, 4), (4, 0)] {
+        let (mut r, control) = setup();
+        control.borrow_mut().shader_capabilities = 1 << 15;
+        let [stage, scratch, a, b] = ["stage", "scene", "pixel", "mask"].map(|n|r.create_target(128,128,n));
+        let mut pair = [a,b];
+        let mut cache = group_cache::Cache::default();
+        let mut battle = group_batch::Battle::default();
+        for tick in 0..6 {
+            let mut enc = r.encoder();
+            cache.begin_frame();
+            if tick == 3 { scratch.tex.native.changed(); }
+            if tick == 4 { pair[0].tex.native.changed(); }
+            let before = pair.each_ref().map(|t|t.tex.render_identity());
+            let frame = battle_frame(&r, groups, 0.1 * (tick + 1) as f32, moving);
+            let stats = battle.render(&mut r, &mut enc, &stage, &mut pair, &scratch, &mut cache,
+                [0.,0.,0.,1.], frame).unwrap();
+            let expected = if tick < 2 || tick == 3 || (tick == 4 && moving == groups) { 0 } else { moving };
+            assert_eq!(stats.reused, expected, "tick {tick}, moving {moving}");
+            let composites = enc.commands.iter().filter(|c| matches!(c, Command::Draw { shader: EffectShader::GroupComposite, .. })).count();
+            assert_eq!(composites, groups - expected);
+            assert_eq!(stats.clipped, (groups - expected).saturating_sub(1));
+            assert_eq!(pair.each_ref().map(|t|t.tex.render_identity()) == before, expected == groups);
+            let last_color = enc.commands.iter().rev().find_map(|cmd| match cmd {
+                Command::Draw { vertices, .. } => Some(vertices.last().unwrap().color), _ => None,
+            });
+            assert_eq!(last_color, Some([0.1 * (tick + 1) as f32; 4]));
+            r.try_present(enc, &stage).unwrap();
+        }
+    }
+}
+
+#[test]
+fn battle_groups_reject_feedback_inheritance_tail_and_unavailable_fusion_before_writes() {
+    use group_batch::Draw::*;
+    use knife_perf::optimizations as opt;
+    let _opts = OptimizationScope::set(opt::GROUP_FUSED | opt::PRODUCER_REUSE);
+    let (mut r, control) = setup();
+    let [stage, scratch, a, b] = ["stage", "scene", "pixel", "mask"].map(|n|r.create_target(128,128,n));
+    let mut pair = [a,b];
+    for case in 0..6 {
+        control.borrow_mut().shader_capabilities = if case == 5 { 0 } else { 1 << 15 };
+        let mut enc = r.encoder();
+        let mut frame = battle_frame(&r, 2, 1., 1);
+        match case {
+            0 => if let Pixel { clear, .. } = &mut frame[6] { *clear = false; },
+            1 => if let Stage(q) = &mut frame[0] { q.tex = scratch.tex.clone(); },
+            2 => if let Mask { quad, .. } = &mut frame[1] { quad.rule = Some(RuleMask::new(pair[0].tex.clone(), 0.5)); },
+            3 => frame.push(Pixel { quad: Quad::rect(r.white.clone(), [0.;4], [1.;4]), clear: true }),
+            4 => if let Composite { blend, .. } = &mut frame[7] { *blend = Blend::Sub; },
+            _ => (),
+        }
+        assert!(group_batch::Battle::default().render(&mut r, &mut enc, &stage, &mut pair, &scratch,
+            &mut group_cache::Cache::default(), [0.,0.,0.,1.], frame).is_none());
+        assert!(enc.commands.is_empty());
+    }
+}
+
+#[test]
+fn battle_groups_match_original_stage_and_inherited_pair_through_motion_and_recovery() {
+    use knife_perf::optimizations as opt;
+    let _opts = OptimizationScope::set(opt::GROUP_FUSED | opt::PRODUCER_REUSE | opt::GROUP_BOUNDS);
+    for groups in [2, 4] {
+        let (mut r, control) = setup();
+        control.borrow_mut().shader_capabilities = 1 << 15;
+        let [old, stage, scene, x, y, a, b] = ["old", "stage", "scene", "x", "y", "a", "b"]
+            .map(|n| r.create_scene_target(128, 128, n));
+        let original = [x,y];
+        let mut pair = [a,b];
+        let mut cache = group_cache::Cache::default();
+        let mut battle = group_batch::Battle::default();
+        let mut expected = HashMap::new();
+        let mut observed = HashMap::new();
+        let id = |t: &RenderTarget| t.tex.render_identity().0;
+        let source = r.create_target(128, 128, "changing source");
+        for tick in 0..10 {
+            if tick == 4 { source.tex.native.changed(); }
+            let frame = |r: &Renderer| {
+                let mut v = battle_frame(r, groups, (tick+1) as f32 * 0.05, if tick < 3 { 1 } else { groups });
+                if let group_batch::Draw::Stage(q) = &mut v[0] { q.tex = source.tex.clone(); }
+                v
+            };
+            let mut baseline = r.encoder();
+            let draws = frame(&r);
+            record_original_group_stream(&mut r, &mut baseline, &old, &original, &scene, draws);
+            quantized_graph(&baseline.commands, &mut expected);
+            let baseline_passes = baseline.vita_recorded_passes();
+            r.try_present(baseline, &old).unwrap();
+            cache.begin_frame();
+            let mut enc = r.encoder();
+            let draws = frame(&r);
+            let stats = battle.render(&mut r, &mut enc, &stage, &mut pair, &scene, &mut cache,
+                [0.,0.,0.,1.], draws).unwrap();
+            if tick == 4 || tick == 6 { assert_eq!(stats.reused, 0); }
+            if tick == 5 { drop(enc); continue; } // cancelled build must not be reused
+            let mut start = 0;
+            for (i, cmd) in enc.commands.iter().enumerate() {
+                if let Command::Copy { src, dst, .. } = cmd {
+                    quantized_graph(&enc.commands[start..i], &mut observed);
+                    let contents = observed[&(Rc::as_ptr(src) as usize)].clone();
+                    observed.insert(Rc::as_ptr(dst) as usize, contents);
+                    start = i+1;
+                }
+            }
+            quantized_graph(&enc.commands[start..], &mut observed);
+            for (left, right) in [(&old, &stage), (&original[0], &pair[0]), (&original[1], &pair[1])] {
+                assert_eq!(expected[&id(left)], observed[&id(right)], "groups={groups} tick={tick}");
+            }
+            if tick == 9 {
+                assert_eq!(stats.reused, groups);
+                assert_eq!((baseline_passes, enc.vita_recorded_passes()), (3*groups, 2));
+            }
+            r.try_present(enc, &stage).unwrap();
         }
     }
 }

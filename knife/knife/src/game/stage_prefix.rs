@@ -24,6 +24,73 @@ pub(super) struct Cache {
     retry_after: u64,
 }
 
+/// Heavy pure-stage passes can borrow the unused scene surface. This cache
+/// never owns an extra GPU target. Its version becomes stale on *any* other
+/// scene writer, including a group scratch pass, load or failed submission.
+#[derive(Default)]
+pub(super) struct BattlePrefix {
+    previous: Vec<u64>,
+    scratch: Vec<u64>,
+    candidate: usize,
+    output: Option<(usize, u64)>,
+    sources: Vec<Weak<GpuTexture>>,
+    clear: [u32; 4],
+}
+
+impl BattlePrefix {
+    pub(super) fn apply(&mut self, r: &mut Renderer, enc: &mut CommandEncoder,
+        stage: &RenderTarget, scene: &RenderTarget, clear: [f32;4], quads: &mut Vec<Quad>) -> usize
+    {
+        let scene_id = scene.tex.render_identity();
+        let stage_id = stage.tex.render_identity().0;
+        if !(6..=64).contains(&quads.len()) || clear[3] != 1. || stage_id == scene_id.0
+            || stage.tex.physical_size() != scene.tex.physical_size()
+            || (stage.tex.width, stage.tex.height) != (scene.tex.width, scene.tex.height)
+            || quads.iter().any(|q| std::iter::once(&q.tex).chain(q.rule.iter().map(|m| &m.tex))
+                .any(|tex| [stage_id,scene_id.0].contains(&tex.render_identity().0))) {
+            *self = Self::default();
+            return 0;
+        }
+        // At most twelve input keys. Never split a programmable blend pair.
+        self.scratch.clear();
+        let mut count = 0;
+        for (i, q) in quads.iter().take(12).enumerate() {
+            if q.rule.is_some() || q.masked
+                || !(q.tex.vita_immutable_stage_source() || Arc::ptr_eq(&q.tex, &r.white))
+                || !matches!(q.blend, Blend::Alpha | Blend::Add | Blend::Screen | Blend::Ps(_)) { break; }
+            let start = self.scratch.len();
+            q.append_sized_render_key(&mut self.scratch);
+            if i == count && self.previous.get(start..self.scratch.len()) == Some(&self.scratch[start..]) {
+                count += 1;
+            }
+        }
+        std::mem::swap(&mut self.previous, &mut self.scratch);
+        while count > 0 && matches!(quads[count-1].blend, Blend::Ps(_)) { count -= 1; }
+        let bits = clear.map(f32::to_bits);
+        let ready = count >= 5 && count < quads.len() && count == self.candidate && bits == self.clear;
+        self.candidate = count;
+        self.clear = bits;
+        if !ready { self.output = None; return 0; }
+        if self.output == Some(scene_id) && self.sources.len() == count
+            && self.sources.iter().zip(&quads[..count]).all(|(old, q)| old.as_ptr() == Arc::as_ptr(&q.tex)) {
+            knife_perf::add(Metric::StagePrefixHit, 0, count as u64);
+        } else {
+            // Only an idle, same-format surface is supplied by the game. Keep
+            // the original clear, ordering, blends and per-draw quantization.
+            let draws = r.try_draw_stage_prefix(enc, scene, clear, &quads[..count])
+                .expect("recording borrowed battle prefix");
+            self.output = Some(scene.tex.render_identity());
+            self.sources = quads[..count].iter().map(|q| Arc::downgrade(&q.tex)).collect();
+            knife_perf::add(Metric::StagePrefixBuild, 0, draws as u64);
+        }
+        let full = [0.,0.,stage.tex.width as f32,stage.tex.height as f32];
+        quads.drain(..count-1);
+        quads[0] = Quad { blend: Blend::Opaque, shade: Shade::NoAlpha,
+            ..Quad::rect(scene.tex.clone(), full, [1.;4]) };
+        count
+    }
+}
+
 /// Alpha keeps the cleared destination alpha at one. Every PS operation
 /// either preserves destination or writes alpha one. Other blend equations
 /// are deliberately excluded rather than baking a different alpha contract.
@@ -52,6 +119,9 @@ impl Cache {
     pub(super) fn apply_to_run(&mut self, r: &mut Renderer, enc: &mut CommandEncoder,
         template: &RenderTarget, clear: [f32; 4], quads: &mut Vec<Quad>, group_follows: bool) -> bool
     {
+        // The stable profile cannot allocate a prefix. Avoid building and
+        // cloning all render keys just to reject them at budget admission.
+        if memory_budget::GPU_STAGE_PREFIX_BYTES == 0 { return false; }
         self.clock = self.clock.saturating_add(1);
         if clear[3] != 1.0 || quads.len() > 64
             || quads.iter().any(|q| Arc::ptr_eq(&q.tex, &template.tex))

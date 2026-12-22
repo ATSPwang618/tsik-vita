@@ -113,6 +113,7 @@ impl Ring {
     pub fn rotate(&mut self, r: &Renderer, enc: &CommandEncoder, active: &mut RenderTarget,
         upcoming: &[Quad], role: u64)
     {
+        if memory_budget::GPU_TARGET_RING_BYTES == 0 { return; }
         self.clock = self.clock.saturating_add(1);
         let id = active.tex.render_identity().0;
         let spare_id = self.spare.as_ref().map(|t| t.tex.render_identity().0);
