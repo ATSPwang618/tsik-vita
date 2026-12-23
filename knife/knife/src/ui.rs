@@ -1290,6 +1290,8 @@ impl Ui {
                 q.state = 2;
             }
             10 => {
+                #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+                self.show_language_notice(game);
                 self.file.set_language(q.word);
                 game.change_language(r, q.word);
                 let gallery = self.tex.contains_key("gallerymenu_btn");
@@ -1341,6 +1343,17 @@ impl Ui {
                 display.show(game.vita_display_canvas(), message, game.assets.language());
             }
         }, |_| self.file.store())
+    }
+
+    #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+    fn show_language_notice(&self, game: &Game) {
+        if let Some(display) = &self.wait_display {
+            display.show(
+                game.vita_display_canvas(),
+                wait_notice::Message::Language,
+                game.assets.language(),
+            );
+        }
     }
 
     #[cfg(all(target_os = "vita", feature = "tsukihime"))]

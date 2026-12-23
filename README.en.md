@@ -36,16 +36,9 @@ If you run into a problem, please report it on [GitHub Issues](https://github.co
 
 ## Installation
 
-1. Install `tsukihime-vita.vpk` from GitHub Actions or Releases using VitaShell.
-2. Convert the assets from your own copy of the overseas Nintendo Switch release using your `prod.keys`. The converter accepts XCI and NSP files.
-
-   ```powershell
-   python -m vita_asset_pipeline "game.xci" "dist/TSUKIHIME-RE" --keys "prod.keys"
-   ```
-
-3. Copy the entire output `assets` directory to `ux0:data/TSUKIHIME-RE/assets/`. Saves are stored in the sibling `saves/` directory.
-
-The converter can be copied and used independently. See the [asset conversion guide (Chinese)](vita_asset_pipeline/README.md).
+1. Install the released `tsukihime-vita.vpk` with VitaShell.
+2. Prepare your own Switch dump and console-exported `prod.keys`. See the [asset extraction guide](docs/asset-extraction.en.md) for the verified version, extraction steps, and current pipeline limitations.
+3. Copy the complete `assets/` directory to `ux0:data/TSUKIHIME-RE/assets/`. Back up the sibling `saves/` directory before replacing assets.
 
 ### Optional: Three-volume asset pack (TSIKPAK1)
 
@@ -72,4 +65,9 @@ On Windows, you can also use `py -3 tools/build-vita.py` to launch the build in 
 
 Jinling is used for Simplified Chinese story text, dynamically rendered system text, and loading notices. Missing glyphs fall back to the original fonts. Japanese text and lettering baked into textures are unchanged. If the font file is missing, unreadable, or empty, the build stops instead of producing a fontless release.
 
-The engine is licensed under [MPL 2.0](knife/LICENSE). See [UPSTREAM.txt](knife/UPSTREAM.txt) for upstream sources. Third-party licenses are included in the VPK. Game assets belong to their respective rights holders.
+
+## Acknowledgments and licenses
+
+Thanks to project lead 阡陌, developer @Sprite-Lisen, and testers @漫宿之外 and @mamamamaaaaaa for their work and support. This project is based on [AuroraWright/knife](https://github.com/AuroraWright/knife) and also refers to [mofa-vita](https://github.com/ATSPwang618/mofa-vita). See [knife/UPSTREAM.txt](knife/UPSTREAM.txt) for upstream versions and modification notes.
+
+The engine code is licensed under the [Mozilla Public License 2.0](knife/LICENSE). Copyright and license texts for VitaSDK libraries and other bundled third-party components are available in the [third-party license directory](knife/vita/vendor/dependencies/licenses/) and inside the VPK. FangZheng Jinling Bold is included in the Jinling edition under the project's non-commercial, royalty-free authorization; this does not transfer ownership of the font or extend permission to other uses. TSUKIHIME and its game assets remain the property of their respective rights holders; this project claims no ownership of them.

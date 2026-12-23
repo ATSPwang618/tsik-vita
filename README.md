@@ -36,16 +36,9 @@
 
 ## 安装
 
-1. 使用 VitaShell 安装 GitHub Actions 或 Release 提供的 `tsukihime-vita.vpk`。
-2. 用自己的 Switch 海外版游戏和 `prod.keys` 转换素材。输入可以是 XCI 或 NSP。
-
-   ```powershell
-   python -m vita_asset_pipeline "游戏.xci" "dist/TSUKIHIME-RE" --keys "prod.keys"
-   ```
-
-3. 将输出的整个 `assets` 目录复制到 `ux0:data/TSUKIHIME-RE/assets/`。存档位于同级的 `saves/`。
-
-转换工具可以独立复制使用，详见[素材转换说明](vita_asset_pipeline/README.md)。
+1. 使用 VitaShell 安装 Release 提供的 `tsukihime-vita.vpk`。
+2. 自备 Switch 游戏镜像和主机导出的 `prod.keys`。当前支持版本、资源提取步骤及管线限制见[数据包提取指南](docs/asset-extraction.zh-CN.md)。
+3. 将完整 `assets/` 目录复制到 `ux0:data/TSUKIHIME-RE/assets/`；替换资源前请备份同级 `saves/`。
 
 ### 可选：三卷资源包（TSIKPAK1）
 
@@ -72,4 +65,9 @@ Windows 也可用 `py -3 tools/build-vita.py` 启动 WSL，或运行 `./tools/bu
 
 金陵字体用于简中剧情、动态系统文字和等待提示，缺字由原字体链补足；日文和已绘在贴图里的界面文字不变。打包时字体文件缺失、不可读或为空会直接报错，不会生成无字体的正式版。
 
-引擎采用 [MPL 2.0](knife/LICENSE)，上游来源记录在 [UPSTREAM.txt](knife/UPSTREAM.txt)，第三方许可证随 VPK 分发。游戏素材归原权利人所有。
+
+## 致谢与许可证
+
+感谢主策划阡陌、研发 @Sprite-Lisen，以及测试 @漫宿之外、@mamamamaaaaaa 对项目的投入和帮助。项目基于 [AuroraWright/knife](https://github.com/AuroraWright/knife)，并参考 [mofa-vita](https://github.com/ATSPwang618/mofa-vita)；相关上游版本和改动说明见 [knife/UPSTREAM.txt](knife/UPSTREAM.txt)。
+
+引擎代码按 [Mozilla Public License 2.0](knife/LICENSE) 授权。VitaSDK 依赖库及其他第三方组件的版权和许可证见 [第三方许可证目录](knife/vita/vendor/dependencies/licenses/) 与 VPK 内附的许可证文件。方正金陵 Bold 字体按项目获得的非商业免费授权随金陵版 VPK 提供；该授权不转让字体版权，也不涵盖其他用途。月姬及游戏素材的版权归各自权利人所有，本项目不主张拥有这些内容。

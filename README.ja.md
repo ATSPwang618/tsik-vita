@@ -36,16 +36,9 @@
 
 ## インストール
 
-1. GitHub Actions または Releases から `tsukihime-vita.vpk` を入手し、VitaShell でインストールします。
-2. お持ちの Nintendo Switch 海外版と `prod.keys` を使ってゲーム素材を変換します。入力形式は XCI と NSP に対応しています。
-
-   ```powershell
-   python -m vita_asset_pipeline "game.xci" "dist/TSUKIHIME-RE" --keys "prod.keys"
-   ```
-
-3. 変換で生成された `assets` ディレクトリを、PS Vita の `ux0:data/TSUKIHIME-RE/assets/` にコピーします。セーブデータは `assets` と同じ階層の `saves/` に保存されます。
-
-変換ツールは単体でも使用できます。詳しくは [素材変換ガイド（中国語）](vita_asset_pipeline/README.md) を参照してください。
+1. Release の `tsukihime-vita.vpk` を VitaShell でインストールします。
+2. ご自身の Switch ダンプと本体から抽出した `prod.keys` を用意します。対応バージョン、素材抽出手順、現在の制限は[データパック抽出ガイド](docs/asset-extraction.ja.md)を参照してください。
+3. `assets/` 全体を `ux0:data/TSUKIHIME-RE/assets/` にコピーします。素材を置き換える前に、同階層の `saves/` をバックアップしてください。
 
 ### オプション：3 分割の素材パック（TSIKPAK1）
 
@@ -76,4 +69,9 @@ Windows では `py -3 tools/build-vita.py` で WSL を使ったビルドを起�
 
 金陵フォントは簡体字中国語のシナリオ、動的に描画するシステムテキスト、ロード中のメッセージに使われます。文字が収録されていない場合は元のフォントで表示します。日本語のテキストと、テクスチャに描き込まれた文字は変更されません。フォントファイルが見つからない、読み取れない、または空の場合は、フォントなしのリリース版を作成せずにビルドを中止します。
 
-エンジンは [MPL 2.0](knife/LICENSE) でライセンスされています。移植元については [UPSTREAM.txt](knife/UPSTREAM.txt) を参照してください。サードパーティーのライセンスは VPK に同梱されています。ゲーム素材の権利は各権利者に帰属します。
+
+## 謝辞とライセンス
+
+企画責任者の阡陌、開発の @Sprite-Lisen、テストに協力してくださった @漫宿之外 と @mamamamaaaaaa に感謝します。本プロジェクトは [AuroraWright/knife](https://github.com/AuroraWright/knife) をベースとし、[mofa-vita](https://github.com/ATSPwang618/mofa-vita) も参考にしています。上流バージョンと変更内容は [knife/UPSTREAM.txt](knife/UPSTREAM.txt) をご覧ください。
+
+エンジンコードは [Mozilla Public License 2.0](knife/LICENSE) に基づいて公開しています。VitaSDK のライブラリおよび同梱する第三者コンポーネントの著作権・ライセンス文は [第三者ライセンス一覧](knife/vita/vendor/dependencies/licenses/) と VPK 内に収録しています。方正金陵 Bold は、本プロジェクトが取得した非商用・無償の許諾に基づき金陵版 VPK に収録しています。この許諾はフォントの著作権を移転するものではなく、他の用途を許可するものでもありません。『月姫』およびゲーム素材の権利は各権利者に帰属し、本プロジェクトはそれらの権利を主張しません。

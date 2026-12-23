@@ -1060,6 +1060,10 @@ impl Ui {
         }
         game.witch_config(self.file.config());
         if let Some(l) = language {
+            #[cfg(all(target_os = "vita", feature = "tsukihime"))]
+            if game.assets.language() != usize::try_from(l).unwrap_or(usize::MAX) {
+                self.show_language_notice(game);
+            }
             self.wc_language(game, r, l);
             if rw == 6 {
                 self.w.objs.help(118, false);

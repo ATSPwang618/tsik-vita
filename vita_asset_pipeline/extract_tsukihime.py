@@ -19,7 +19,12 @@ from pathlib import Path
 
 from .cli import default_keys
 from .dependencies import tool_path
-from .switch import hactool, write_json
+from .switch import PROGRAM_ID, hactool, write_json
+
+BASE_BUILD_ID = "b825b1746fa69a0a"
+UPDATE_BUILD_ID = "d10d239aade1d526"
+UPDATE_VERSION = 65536
+
 
 def extract_ncas(nsp, work, run):
     nca_dir = work / "nca"
@@ -29,6 +34,7 @@ def extract_ncas(nsp, work, run):
 
 
 def nca_info(work, run):
+    """Read NCA metadata and inspect each Program NSO before pairing updates."""
     records = []
     for path in sorted((work / "nca").glob("*")):
         if path.suffix not in (".nca", ".tik", ".cert"):
@@ -41,9 +47,14 @@ def nca_info(work, run):
         title = re.search(r"Title ID:\s*([0-9a-fA-F]{16})", text)
         kind = re.search(r"Content Type:\s*(.+)", text)
         program_id = re.search(r"Program Id:\s*([0-9a-fA-F]{16})", text, re.IGNORECASE)
-        record["title_id"] = title.group(1) if title else None
+        record["title_id"] = title.group(1).lower() if title else None
         record["content_type"] = kind.group(1).strip() if kind else None
-        record["program_id"] = program_id.group(1) if program_id else None
+        record["program_id"] = program_id.group(1).lower() if program_id else None
+        if (record["content_type"] or "").strip().lower() == "program":
+            exefs_name = "nca-exefs-" + Path(record["file"]).stem
+            run(["-t", "nca", "--exefsdir=" + exefs_name,
+                 f"nca/{record['file']}"], f"exefs-{Path(record['file']).stem[:16]}.log")
+            record["build_id"] = read_build_id(work / exefs_name)
         records.append(record)
         print(record, flush=True)
     return records
@@ -58,13 +69,46 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def read_build_id(exefs_dir):
+    """Read the NSO Build ID from an NCA's extracted ExeFS."""
+    executable = exefs_dir / "main"
+    if not executable.is_file():
+        raise ValueError(f"missing extracted Program main: {executable}")
+    with executable.open("rb") as stream:
+        header = stream.read(0x60)
+    if len(header) < 0x48 or header[:4] != b"NSO0":
+        raise ValueError(f"Program main is not a valid NSO: {executable}")
+    return header[0x40:0x48].hex()
+
+
 def choose_programs(records):
-    programs = [r for r in records if (r["content_type"] or "").lower().startswith("program")]
-    if not programs:
-        raise SystemExit("no program NCA found")
-    programs.sort(key=lambda r: r["bytes"], reverse=True)
-    base = programs[0]
-    update = programs[1] if len(programs) > 1 else programs[0]
+    """Select the verified base/update pair by Title ID and executable identity."""
+    programs = [r for r in records
+                if (r["content_type"] or "").strip().lower() == "program"]
+    target = [r for r in programs if (r["title_id"] or "").lower() == PROGRAM_ID]
+    if not target:
+        found = ", ".join(sorted({r["title_id"] or "unknown" for r in programs})) or "none"
+        raise ValueError(f"no TSUKIHIME Program NCA for Title ID {PROGRAM_ID}; found {found}")
+    if len(target) > 2:
+        raise ValueError(f"expected one base and at most one update Program NCA; found {len(target)}")
+
+    by_build = {}
+    for record in target:
+        build = record.get("build_id")
+        if not build:
+            raise ValueError(f"could not read NSO main Build ID from {record['file']}")
+        if build in by_build:
+            raise ValueError(f"duplicate Program NCA Build ID {build}: {by_build[build]['file']} and {record['file']}")
+        by_build[build] = record
+
+    base = by_build.get(BASE_BUILD_ID)
+    update = by_build.get(UPDATE_BUILD_ID)
+    if base is None:
+        found = ", ".join(sorted(by_build)) or "none"
+        raise ValueError(f"unsupported base program Build ID; expected {BASE_BUILD_ID}, found {found}")
+    if update is None:
+        found = ", ".join(sorted(by_build)) or "none"
+        raise ValueError(f"required update {UPDATE_VERSION} is missing; expected Build ID {UPDATE_BUILD_ID}, found {found}")
     return base, update
 
 
@@ -86,17 +130,6 @@ def extract_romfs(base, update, work, run):
          "--romfsdir=romfs", f"nca/{update['file']}"], "romfs-merge.log")
 
 
-def build_id(exefs_dir):
-    main = exefs_dir / "main"
-    if not main.is_file():
-        return None
-    with main.open("rb") as stream:
-        header = stream.read(0x60)
-    if header[:4] != b"NSO0":
-        return None
-    return header[0x40:0x48].hex()
-
-
 def inventory(nsp, work, records, base, update):
     romfs = work / "romfs"
     files = [p for p in romfs.rglob("*") if p.is_file()]
@@ -113,13 +146,21 @@ def inventory(nsp, work, records, base, update):
         "ncas": records,
         "base_program": base,
         "update_program": update,
-        "exefs_build_id_base": build_id(work / "exefs-base"),
-        "exefs_build_id_update": build_id(work / "exefs-update"),
+        "exefs_build_id_base": base.get("build_id"),
+        "exefs_build_id_update": update.get("build_id"),
+        "program_id": PROGRAM_ID,
+        "update_version": UPDATE_VERSION,
         "knife_overseas_build_id": "d10d239aade1d526",
         "romfs_files": len(files),
         "romfs_bytes": total,
         "romfs_top": entries[:80],
         "has_w_allpac_nam": (romfs / "w_allpac.nam").is_file(),
+        "language_assets": {
+            "japanese": (romfs / "ja").is_dir(),
+            "simplified_chinese": (romfs / "zc").is_dir(),
+            "traditional_chinese": (romfs / "zt").is_dir(),
+            "english_movie": any(romfs.joinpath("movie").glob("*_en.mp4")),
+        },
     }
     write_json(work / "inventory.json", manifest)
     return manifest
@@ -134,7 +175,7 @@ def logged_hactool(executable, keys, work, args, log_name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path, help="merged base and update NSP")
+    parser.add_argument("input", type=Path, help="the supported TSUKIHIME base + required update NSP")
     parser.add_argument("--work-dir", type=Path, required=True)
     parser.add_argument("--keys", type=Path)
     parser.add_argument("--hactool")
@@ -163,11 +204,25 @@ def main():
             extract_exefs(base, "exefs-base", work, run)
             extract_exefs(update, "exefs-update", work, run)
             extract_romfs(base, update, work, run)
+        romfs = work / "romfs"
+        required = ("w_allpac.mrg", "w_allui.mrg", "script_text.mrg", "allscr.mrg")
+        missing = [name for name in required if not (romfs / name).is_file()]
+        if missing:
+            raise ValueError("merged RomFS is missing required game resources: " + ", ".join(missing))
+        language_assets = {
+            "japanese": (romfs / "ja").is_dir(),
+            "simplified_chinese": (romfs / "zc").is_dir(),
+            "traditional_chinese": (romfs / "zt").is_dir(),
+            "english_movie": any(romfs.joinpath("movie").glob("*_en.mp4")),
+        }
+        missing_languages = [name for name, found in language_assets.items() if not found]
+        if missing_languages:
+            raise ValueError("source RomFS is missing expected language assets: " + ", ".join(missing_languages))
         manifest = inventory(nsp, work, records, base, update)
         print(json.dumps({key: manifest[key] for key in
-                          ("exefs_build_id_base", "exefs_build_id_update",
-                           "knife_overseas_build_id", "romfs_files", "romfs_bytes",
-                           "has_w_allpac_nam")}, indent=2), flush=True)
+                          ("program_id", "update_version", "exefs_build_id_base",
+                           "exefs_build_id_update", "romfs_files", "romfs_bytes",
+                           "has_w_allpac_nam", "language_assets")}, indent=2), flush=True)
         print("done", flush=True)
     except (OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f"Extraction failed: {error}\n")

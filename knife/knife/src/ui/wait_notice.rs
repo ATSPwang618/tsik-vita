@@ -7,19 +7,22 @@ pub(super) enum Message {
     ConfigPage,
     Page,
     Busy,
+    Language,
 }
 
-const TEXT: [(&str, &str); 10] = [
+const TEXT: [(&str, &str); 12] = [
     ("セーブ中", "ゲームを終了しないでください"),
     ("ロード中", "しばらくお待ちください"),
     ("設定画面の切り替え中", "しばらくお待ちください"),
     ("読み込み中", "しばらくお待ちください"),
     ("処理中", "しばらくお待ちください"),
+    ("言語を切り替えています", "しばらくお待ちください"),
     ("正在保存存档", "请勿关闭游戏"),
     ("正在读取存档", "请耐心等待"),
     ("切换设置页面", "请耐心等待"),
     ("正在加载资源", "请耐心等待"),
     ("正在处理", "请耐心等待"),
+    ("正在切换语言", "请耐心等待"),
 ];
 
 impl Message {
@@ -30,6 +33,7 @@ impl Message {
         Self::ConfigPage,
         Self::Page,
         Self::Busy,
+        Self::Language,
     ];
 
     pub(super) fn for_config_write(switching_page: bool) -> Self {

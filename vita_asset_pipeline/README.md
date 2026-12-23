@@ -1,22 +1,7 @@
-# 月姬 Vita 素材转换
+# 月姬 Vita 素材转换工具
 
-把整个 `vita_asset_pipeline` 文件夹复制到任意目录，从其上一级目录运行。Windows x64 建议使用 CPython 3.11–3.14，以便自动安装固定版本的 Python wheel。提取游戏时需要从自己的 Switch 导出的 `prod.keys`。
+请先阅读专门的[简体中文数据包提取指南](../docs/asset-extraction.zh-CN.md)，了解已验证版本、区域边界、提取步骤和当前管线限制。该指南也提供 [English](../docs/asset-extraction.en.md) 和 [日本語](../docs/asset-extraction.ja.md) 版本。
 
-```powershell
-python -m vita_asset_pipeline --setup
-python -m vita_asset_pipeline "游戏.xci" "输出目录" --keys "prod.keys"
-```
+本工具入口为 `python -m vita_asset_pipeline`，可用 `--help` 查看命令行参数。需要从自己的 Switch 导出 `prod.keys`。本项目当前的常规转换入口尚未完成指南中说明的 BKTR 更新合并，因此不要仅凭命令接受 XCI/NSP 就认为输入版本及重建结果已受支持。
 
-`--setup` 只准备依赖。正常转换也会自动准备缺少的依赖。程序优先使用显式传入或已在 `PATH` 中可用的 hactool 和 FFmpeg，然后尝试包内缓存。Windows x64 缺少可用工具时会下载固定版本的发行包，通过 SHA-256 校验后存入 `.runtime`。缺少的 Python 包也安装到这个目录。其他平台可从 `PATH` 或用 `--hactool` 和 `--ffmpeg` 提供工具。FFmpeg 需要包含 `libx264`。
-
-输入也可以是 NSP。转换结果写到指定的输出目录。需要把构建索引写入 Vita 项目时，额外传入 `--bind-project --project-dir "项目目录"`。
-
-包内的独立子命令可以通过 `python -m vita_asset_pipeline.<模块名> --help` 查看。
-
-| 模块 | 用途 |
-| --- | --- |
-| `nsp_tool` | 查看或提取 NSP 的 PFS0 条目 |
-| `extract_tsukihime` | 提取已合并本体和更新的 NSP |
-| `audio_bank` | 从现成音频构建或验证 MRG |
-| `atlas_index`、`stream_index`、`asset_profile` | 生成或校验 Vita 构建元数据 |
-| `pack_volumes` | 将已转换的 `assets/` 生成三个不压缩分卷，或对分卷做全量 SHA-256 校验 |
+独立诊断命令 `python -m vita_asset_pipeline.extract_tsukihime` 用于检查 NSP 的 Program Title ID、NSO Build ID 和合并 RomFS；它不会生成最终 Vita `assets/` 数据包。
